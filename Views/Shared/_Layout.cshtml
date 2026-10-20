@@ -1,0 +1,54 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Phê duyệt đề nghị</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" asp-controller="Home" asp-action="Index">Phê duyệt đề nghị</a>
+            <div class="collapse navbar-collapse">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
+                    @if (User.IsInRole("Người đề nghị") || User.IsInRole("Người phê duyệt"))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="HoSoDeNghi" asp-action="Index">Đề nghị</a></li>
+                    }
+                    @if (User.IsInRole("Quản trị viên"))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="LoaiDeNghi" asp-action="Index">Loại đề nghị</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="QuyTrinhPheDuyet" asp-action="Index">Quy trình phê duyệt</a></li>
+                    }
+                </ul>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="navbar-text text-white me-3">@User.Identity.Name</span>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-outline-light btn-sm">Đăng xuất</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        @RenderBody()
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Mọi form có thuộc tính data-msg sẽ hỏi xác nhận trước khi gửi
+        document.querySelectorAll('form[data-msg]').forEach(f => {
+            f.addEventListener('submit', e => {
+                if (!confirm(f.dataset.msg)) e.preventDefault();
+            });
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

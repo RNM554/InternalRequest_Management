@@ -1,0 +1,166 @@
+﻿@model InternalRequest_Management.Models.HoSoDeNghi
+@using InternalRequest_Management.Models
+@{
+    ViewData["Title"] = "Chi tiết đề nghị " + Model.SoHoSo;
+    var tep = (List<TepInfo>)ViewBag.Tep;
+    bool chuHoSo = ViewBag.ChuHoSo == true;
+    bool coTheSua = ViewBag.CoTheSua == true;
+    bool coTheHuy = ViewBag.CoTheHuy == true;
+    var lyDo = ViewBag.LyDo as BuocXuLyHoSo;
+    var buocMo = Model.BuocXuLyHoSos.Where(b => b.ThoiDiemHoanTat == null).OrderByDescending(b => b.ThoiDiemNhan).FirstOrDefault();
+    bool dangCho = buocMo != null && Model.TrangThai == TrangThaiHoSo.ChoDuyet;
+    bool quaHan = dangCho && DateTime.Now > buocMo!.HanXuLy;
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">
+        Đề nghị @Model.SoHoSo
+        <span class="badge @TrangThaiUi.Badge(Model.TrangThai) fs-6">@Model.TrangThai</span>
+        @if (quaHan)
+        {
+            <span class="badge bg-danger fs-6">Quá hạn</span>
+        }
+    </h3>
+    <a asp-action="Index" class="btn btn-secondary">Quay lại danh sách</a>
+</div>
+
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success">@TempData["ThongBao"]</div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger">@TempData["Loi"]</div>
+}
+
+@if (lyDo != null)
+{
+    <div class="alert @(Model.TrangThai == TrangThaiHoSo.DaTuChoi ? "alert-danger" : "alert-info")">
+        <strong>@(Model.TrangThai == TrangThaiHoSo.DaTuChoi ? "Lý do từ chối" : "Nội dung yêu cầu chỉnh sửa"):</strong>
+        @lyDo.YKien
+        <div class="small text-muted">@lyDo.NguoiXuLy?.HoTen - @lyDo.ThoiDiemHoanTat?.ToString("dd/MM/yyyy HH:mm")</div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header">Thông tin đề nghị</div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Loại đề nghị</dt>
+                    <dd class="col-sm-8">@Model.LoaiDeNghi?.TenLoai</dd>
+                    <dt class="col-sm-4">Người đề nghị</dt>
+                    <dd class="col-sm-8">@Model.NguoiDeNghi?.HoTen</dd>
+                    <dt class="col-sm-4">Ngày tạo</dt>
+                    <dd class="col-sm-8">@Model.NgayTao.ToString("dd/MM/yyyy HH:mm")</dd>
+                    <dt class="col-sm-4">Từ ngày</dt>
+                    <dd class="col-sm-8">@Model.NgayBatDau?.ToString("dd/MM/yyyy")</dd>
+                    <dt class="col-sm-4">Đến ngày</dt>
+                    <dd class="col-sm-8">@Model.NgayKetThuc?.ToString("dd/MM/yyyy")</dd>
+                    @if (Model.LoaiDeNghi?.MaKyThuat != "NGHI_PHEP")
+                    {
+                        <dt class="col-sm-4">Địa điểm</dt>
+                        <dd class="col-sm-8">@Model.DiaDiem</dd>
+                        <dt class="col-sm-4">Kinh phí dự kiến</dt>
+                        <dd class="col-sm-8">@(Model.KinhPhi?.ToString("N0"))</dd>
+                    }
+                    <dt class="col-sm-4">Nội dung</dt>
+                    <dd class="col-sm-8" style="white-space:pre-line">@Model.NoiDung</dd>
+                    <dt class="col-sm-4">Tệp đính kèm</dt>
+                    <dd class="col-sm-8">
+                        @if (tep.Count == 0)
+                        {
+                            <span class="text-muted">Không có</span>
+                        }
+                        @foreach (var t in tep)
+                        {
+                            <div>
+                                <a asp-action="Tai" asp-route-maHoSo="@Model.MaHoSo" asp-route-maTep="@t.MaTep">@t.TenTep</a>
+                                <span class="text-muted small">(@((t.KichThuoc ?? 0) / 1024) KB)</span>
+                            </div>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        @if (chuHoSo && (coTheSua || coTheHuy || Model.TrangThai == TrangThaiHoSo.Nhap))
+        {
+            <div class="mb-3">
+                @if (coTheSua)
+                {
+                    <a asp-action="Edit" asp-route-id="@Model.MaHoSo" class="btn btn-primary">
+                        @(Model.TrangThai == TrangThaiHoSo.ChoChinhSua ? "Chỉnh sửa và gửi lại" : "Chỉnh sửa")
+                    </a>
+                }
+                @if (coTheHuy)
+                {
+                    <form asp-action="Huy" asp-route-id="@Model.MaHoSo" method="post" class="d-inline"
+                          data-msg="Bạn chắc chắn muốn hủy đề nghị này?">
+                        <button type="submit" class="btn btn-outline-danger">Hủy đề nghị</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header">Bước xử lý hiện tại</div>
+            <div class="card-body">
+                @if (dangCho)
+                {
+                    <div><strong>@Model.BuocHienTai?.TenBuoc</strong></div>
+                    <div>Người xử lý: @buocMo!.NguoiXuLy?.HoTen</div>
+                    <div>Nhận lúc: @buocMo.ThoiDiemNhan.ToString("dd/MM/yyyy HH:mm")</div>
+                    <div>Hạn xử lý: @buocMo.HanXuLy.ToString("dd/MM/yyyy HH:mm")</div>
+                }
+                else
+                {
+                    <span class="text-muted">Không có bước nào đang chờ xử lý.</span>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Các bước đã xử lý</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var b in Model.BuocXuLyHoSos.Where(x => x.ThoiDiemHoanTat != null).OrderBy(x => x.ThoiDiemNhan))
+                {
+                    <li class="list-group-item">
+                        <strong>@b.BuocQuyTrinh?.TenBuoc</strong> - @b.NguoiXuLy?.HoTen
+                        <div>
+                            <span class="badge @(b.KetQua == KetQuaXuLy.PheDuyet ? "bg-success" : b.KetQua == KetQuaXuLy.TuChoi ? "bg-danger" : "bg-info text-dark")">@b.KetQua</span>
+                            <span class="small text-muted">@b.ThoiGianXuLyGio?.ToString("0.0") giờ</span>
+                            @if (b.QuaHan)
+                            {
+                                <span class="badge bg-danger">Quá hạn</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(b.YKien))
+                        {
+                            <div class="small">Ý kiến: @b.YKien</div>
+                        }
+                    </li>
+                }
+                @if (!Model.BuocXuLyHoSos.Any(x => x.ThoiDiemHoanTat != null))
+                {
+                    <li class="list-group-item text-muted">Chưa có bước nào được xử lý.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Lịch sử xử lý</div>
+    <ul class="list-group list-group-flush">
+        @foreach (var l in Model.LichSuXuLys.OrderByDescending(x => x.ThoiDiem))
+        {
+            <li class="list-group-item">
+                <span class="text-muted small">@l.ThoiDiem.ToString("dd/MM/yyyy HH:mm")</span>
+                - <strong>@l.NguoiThucHien?.HoTen</strong>: @l.NoiDung
+            </li>
+        }
+    </ul>
+</div>

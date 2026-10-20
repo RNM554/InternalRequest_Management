@@ -1,0 +1,10 @@
+﻿@{
+    ViewData["Title"] = "Trang chủ";
+}
+<h3>Xin chào, @User.Identity?.Name</h3>
+<p class="text-muted">
+    Vai trò:
+    @string.Join(", ", User.Claims
+        .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role)
+        .Select(c => c.Value))
+</p>

@@ -1,0 +1,76 @@
+﻿@model List<InternalRequest_Management.Models.HoSoDeNghi>
+@using InternalRequest_Management.Models
+@{
+    ViewData["Title"] = "Danh sách đề nghị";
+    string muc = ViewBag.Muc;
+    bool laPheDuyet = ViewBag.LaPheDuyet == true;
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Danh sách đề nghị</h3>
+    @if (User.IsInRole("Người đề nghị"))
+    {
+        <a asp-action="Create" class="btn btn-primary">Tạo đề nghị mới</a>
+    }
+</div>
+
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success">@TempData["ThongBao"]</div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger">@TempData["Loi"]</div>
+}
+
+@if (laPheDuyet)
+{
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link @(muc == "cuatoi" ? "active" : "")" asp-action="Index" asp-route-muc="cuatoi">Đề nghị của tôi</a></li>
+        <li class="nav-item"><a class="nav-link @(muc == "canxuly" ? "active" : "")" asp-action="Index" asp-route-muc="canxuly">Cần tôi xử lý</a></li>
+    </ul>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-light border">Chưa có đề nghị nào!</div>
+}
+else
+{
+    <table class="table table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Số hồ sơ</th>
+                <th>Loại</th>
+                <th>Người đề nghị</th>
+                <th>Ngày tạo</th>
+                <th>Trạng thái</th>
+                <th>Bước hiện tại</th>
+                <th>Hạn xử lý</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var h in Model)
+            {
+                var buocMo = h.BuocXuLyHoSos.Where(b => b.ThoiDiemHoanTat == null).OrderByDescending(b => b.ThoiDiemNhan).FirstOrDefault();
+                <tr>
+                    <td><a asp-action="Details" asp-route-id="@h.MaHoSo">@h.SoHoSo</a></td>
+                    <td>@h.LoaiDeNghi?.TenLoai</td>
+                    <td>@h.NguoiDeNghi?.HoTen</td>
+                    <td>@h.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td><span class="badge @TrangThaiUi.Badge(h.TrangThai)">@h.TrangThai</span></td>
+                    <td>@h.BuocHienTai?.TenBuoc</td>
+                    <td>
+                        @if (buocMo != null && h.TrangThai == TrangThaiHoSo.ChoDuyet)
+                        {
+                            @buocMo.HanXuLy.ToString("dd/MM/yyyy HH:mm")
+                            if (DateTime.Now > buocMo.HanXuLy)
+                            {
+                                <span class="badge bg-danger">Quá hạn</span>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
