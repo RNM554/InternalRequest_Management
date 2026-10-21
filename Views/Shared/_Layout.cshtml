@@ -22,10 +22,15 @@
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="GiamSat" asp-action="QuaHan">Giám sát quá hạn</a></li>
                     }
+                    @if (User.IsInRole("Người phê duyệt") || User.IsInRole("Quản trị viên"))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="ThongKe" asp-action="Index">Thống kê</a></li>
+                    }
                     @if (User.IsInRole("Quản trị viên"))
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="LoaiDeNghi" asp-action="Index">Loại đề nghị</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="QuyTrinhPheDuyet" asp-action="Index">Quy trình phê duyệt</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="NguoiDung" asp-action="Index">Người dùng</a></li>
                     }
                 </ul>
                 @if (User.Identity?.IsAuthenticated == true)

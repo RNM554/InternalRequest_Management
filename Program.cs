@@ -1,4 +1,6 @@
-﻿using InternalRequest_Management.Services;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using InternalRequest_Management.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using InternalRequest_Management.Data;
@@ -15,11 +17,27 @@ builder.Services.AddScoped<QuyTrinhService>();
 
 // Đăng nhập bằng Cookie (sẽ dùng ở bước sau)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/AccessDenied";
-    });
+        .AddCookie(options =>
+        {
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/AccessDenied";
+            options.Events = new CookieAuthenticationEvents
+            {
+                // Mỗi lần gửi yêu cầu, kiểm tra tài khoản còn tồn tại và chưa bị khóa
+                OnValidatePrincipal = async ctx =>
+                {
+                    var idStr = ctx.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    var db = ctx.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
+                    bool conHoatDong = int.TryParse(idStr, out var id)
+                        && await db.NguoiDungs.AnyAsync(u => u.MaNguoiDung == id && u.TrangThai);
+                    if (!conHoatDong)
+                    {
+                        ctx.RejectPrincipal();
+                        await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    }
+                }
+            };
+        });
 
 var app = builder.Build();
 
