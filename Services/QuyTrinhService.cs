@@ -97,5 +97,90 @@ namespace InternalRequest_Management.Services
             GhiLichSu(h, maNguoiThaoTac, $"Cập nhật và gửi lại, chuyển về bước \"{buoc.TenBuoc}\"");
             return null;
         }
+
+        // Xử lý một bước: hanhDong = "duyet" | "tuchoi" | "chinhsua". Trả về null nếu thành công, ngược lại là thông báo lỗi.
+        public async Task<string?> XuLyAsync(HoSoDeNghi h, int maNguoiXuLy, string hanhDong, string? yKien)
+        {
+            if (h.MaNguoiDung == maNguoiXuLy)
+                return "Bạn không thể xử lý đề nghị do chính mình tạo.";
+
+            var buocMo = h.BuocXuLyHoSos
+                .Where(b => b.ThoiDiemHoanTat == null)
+                .OrderByDescending(b => b.ThoiDiemNhan)
+                .FirstOrDefault();
+
+            if (h.TrangThai != TrangThaiHoSo.ChoDuyet || buocMo == null || buocMo.MaNguoiDung != maNguoiXuLy)
+                return "Đề nghị không còn ở bước này (đã được xử lý, đã bị hủy hoặc chưa đến lượt bạn).";
+
+            yKien = yKien?.Trim();
+            if ((hanhDong == "tuchoi" || hanhDong == "chinhsua") && string.IsNullOrWhiteSpace(yKien))
+                return hanhDong == "tuchoi"
+                    ? "Vui lòng nhập lý do từ chối."
+                    : "Vui lòng nhập nội dung cần chỉnh sửa.";
+
+            var buoc = await _db.BuocQuyTrinhs.FindAsync(buocMo.MaBuoc);
+            if (buoc == null) return "Bước xử lý không còn tồn tại.";
+
+            // Đóng bước hiện tại
+            var now = DateTime.Now;
+            buocMo.ThoiDiemHoanTat = now;
+            buocMo.ThoiGianXuLyGio = Math.Round((now - buocMo.ThoiDiemNhan).TotalHours, 2);
+            buocMo.QuaHan = now > buocMo.HanXuLy;
+            buocMo.YKien = yKien;
+
+            string ghiChuY = string.IsNullOrWhiteSpace(yKien) ? "" : $". Ý kiến: {yKien}";
+
+            if (hanhDong == "tuchoi")
+            {
+                buocMo.KetQua = KetQuaXuLy.TuChoi;
+                h.TrangThai = TrangThaiHoSo.DaTuChoi;
+                h.MaBuoc = null;
+                GhiLichSu(h, maNguoiXuLy, $"Từ chối đề nghị tại bước \"{buoc.TenBuoc}\"{ghiChuY}");
+                return null;
+            }
+
+            if (hanhDong == "chinhsua")
+            {
+                buocMo.KetQua = KetQuaXuLy.YeuCauChinhSua;
+                h.TrangThai = TrangThaiHoSo.ChoChinhSua; // giữ nguyên bước hiện tại để gửi lại đúng chỗ
+                GhiLichSu(h, maNguoiXuLy, $"Yêu cầu chỉnh sửa tại bước \"{buoc.TenBuoc}\"{ghiChuY}");
+                return null;
+            }
+
+            // Phê duyệt: chuyển sang bước kế hoặc hoàn tất
+            buocMo.KetQua = KetQuaXuLy.PheDuyet;
+            GhiLichSu(h, maNguoiXuLy, $"Phê duyệt bước \"{buoc.TenBuoc}\"{ghiChuY}");
+
+            var cacBuocSau = await _db.BuocQuyTrinhs
+                .Include(b => b.NguoiXuLy)
+                .Where(b => b.MaQuyTrinh == buoc.MaQuyTrinh && b.ThuTuBuoc > buoc.ThuTuBuoc)
+                .OrderBy(b => b.ThuTuBuoc)
+                .ToListAsync();
+
+            BuocQuyTrinh? tiep = null;
+            foreach (var b in cacBuocSau)
+            {
+                if (b.MaNguoiDung == h.MaNguoiDung)
+                {
+                    GhiLichSu(h, maNguoiXuLy, $"Bỏ qua bước \"{b.TenBuoc}\" vì người xử lý trùng người đề nghị");
+                    continue;
+                }
+                tiep = b;
+                break;
+            }
+
+            if (tiep != null)
+            {
+                MoBuoc(h, tiep, tiep.MaNguoiDung);
+                GhiLichSu(h, maNguoiXuLy, $"Chuyển đến bước \"{tiep.TenBuoc}\" ({tiep.NguoiXuLy?.HoTen})");
+            }
+            else
+            {
+                h.TrangThai = TrangThaiHoSo.DaDuyet;
+                h.MaBuoc = null;
+                GhiLichSu(h, maNguoiXuLy, "Đề nghị đã được phê duyệt hoàn tất");
+            }
+            return null;
+        }
     }
 }

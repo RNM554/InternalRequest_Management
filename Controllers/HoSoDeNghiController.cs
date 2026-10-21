@@ -26,8 +26,9 @@ namespace InternalRequest_Management.Controllers
 
         private int Me => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        // ===================== DANH SÁCH =====================
-        public async Task<IActionResult> Index(string? muc)
+        // ===================== DANH SÁCH + TÌM KIẾM + LỌC =====================
+        public async Task<IActionResult> Index(string? muc, string? tuKhoa, int? maLoai,
+            string? trangThai, DateTime? tuNgay, DateTime? denNgay)
         {
             int me = Me;
             bool laPheDuyet = User.IsInRole(TenVaiTro.NguoiPheDuyet);
@@ -39,11 +40,27 @@ namespace InternalRequest_Management.Controllers
                 .Include(h => h.BuocHienTai)
                 .Include(h => h.BuocXuLyHoSos);
 
+            // Phạm vi quyền
             if (muc == "canxuly")
                 q = q.Where(h => h.TrangThai == TrangThaiHoSo.ChoDuyet
                               && h.BuocHienTai != null && h.BuocHienTai.MaNguoiDung == me);
             else
                 q = q.Where(h => h.MaNguoiDung == me);
+
+            // Tìm kiếm và lọc
+            bool coLoc = false;
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                var k = tuKhoa.Trim();
+                q = q.Where(h => h.SoHoSo.Contains(k)
+                              || (h.NoiDung != null && h.NoiDung.Contains(k))
+                              || h.NguoiDeNghi!.HoTen.Contains(k));
+                coLoc = true;
+            }
+            if (maLoai.HasValue && maLoai > 0) { q = q.Where(h => h.MaLoai == maLoai); coLoc = true; }
+            if (!string.IsNullOrEmpty(trangThai)) { q = q.Where(h => h.TrangThai == trangThai); coLoc = true; }
+            if (tuNgay.HasValue) { q = q.Where(h => h.NgayTao >= tuNgay.Value.Date); coLoc = true; }
+            if (denNgay.HasValue) { q = q.Where(h => h.NgayTao < denNgay.Value.Date.AddDays(1)); coLoc = true; }
 
             // Hồ sơ chờ duyệt xếp lên trên, rồi mới nhất trước
             var ds = await q
@@ -53,6 +70,13 @@ namespace InternalRequest_Management.Controllers
 
             ViewBag.Muc = muc;
             ViewBag.LaPheDuyet = laPheDuyet;
+            ViewBag.CoLoc = coLoc;
+            ViewBag.LoaiList = await _db.LoaiDeNghis.OrderBy(x => x.TenLoai).ToListAsync();
+            ViewBag.TuKhoa = tuKhoa;
+            ViewBag.MaLoai = maLoai;
+            ViewBag.TrangThai = trangThai;
+            ViewBag.TuNgay = tuNgay?.ToString("yyyy-MM-dd");
+            ViewBag.DenNgay = denNgay?.ToString("yyyy-MM-dd");
             return View(ds);
         }
 
@@ -235,6 +259,24 @@ namespace InternalRequest_Management.Controllers
             ViewBag.CoTheSua = chu && await CoTheSua(h);
             ViewBag.CoTheHuy = chu && await CoTheHuy(h);
             ViewBag.Tep = await LayTep(id);
+
+            var buocDangMo = h.BuocXuLyHoSos
+                .Where(b => b.ThoiDiemHoanTat == null)
+                .OrderByDescending(b => b.ThoiDiemNhan)
+                .FirstOrDefault();
+
+            bool canXuLy = User.IsInRole(TenVaiTro.NguoiPheDuyet)
+                && h.MaNguoiDung != Me
+                && h.TrangThai == TrangThaiHoSo.ChoDuyet
+                && buocDangMo != null && buocDangMo.MaNguoiDung == Me;
+            ViewBag.CanXuLy = canXuLy;
+
+            // Người có trong quy trình nhưng chưa đến lượt
+            ViewBag.ChuaDenLuot = !canXuLy
+                && h.MaNguoiDung != Me
+                && h.TrangThai == TrangThaiHoSo.ChoDuyet
+                && h.MaQuyTrinh != null
+                && await _db.BuocQuyTrinhs.AnyAsync(b => b.MaQuyTrinh == h.MaQuyTrinh && b.MaNguoiDung == Me);
 
             // Lý do từ chối / nội dung yêu cầu chỉnh sửa gần nhất
             if (h.TrangThai == TrangThaiHoSo.DaTuChoi || h.TrangThai == TrangThaiHoSo.ChoChinhSua)

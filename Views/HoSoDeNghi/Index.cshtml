@@ -4,6 +4,10 @@
     ViewData["Title"] = "Danh sách đề nghị";
     string muc = ViewBag.Muc;
     bool laPheDuyet = ViewBag.LaPheDuyet == true;
+    bool coLoc = ViewBag.CoLoc == true;
+    var loaiList = (List<LoaiDeNghi>)ViewBag.LoaiList;
+    string[] cacTrangThai = { TrangThaiHoSo.Nhap, TrangThaiHoSo.ChoDuyet, TrangThaiHoSo.ChoChinhSua,
+                              TrangThaiHoSo.DaDuyet, TrangThaiHoSo.DaTuChoi, TrangThaiHoSo.DaHuy };
 }
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0">Danh sách đề nghị</h3>
@@ -30,12 +34,58 @@
     </ul>
 }
 
+<form method="get" asp-action="Index" class="card card-body mb-3">
+    <input type="hidden" name="muc" value="@muc" />
+    <div class="row g-2">
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Từ khóa</label>
+            <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Số hồ sơ, nội dung, người đề nghị" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Loại đề nghị</label>
+            <select name="maLoai" class="form-select">
+                <option value="">Tất cả</option>
+                @foreach (var l in loaiList)
+                {
+                    <option value="@l.MaLoai" selected="@(ViewBag.MaLoai == l.MaLoai)">@l.TenLoai</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Trạng thái</label>
+            <select name="trangThai" class="form-select">
+                <option value="">Tất cả</option>
+                @foreach (var t in cacTrangThai)
+                {
+                    <option value="@t" selected="@(ViewBag.TrangThai == t)">@t</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Từ ngày</label>
+            <input type="date" name="tuNgay" value="@ViewBag.TuNgay" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Đến ngày</label>
+            <input type="date" name="denNgay" value="@ViewBag.DenNgay" class="form-control" />
+        </div>
+        <div class="col-md-1 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">Lọc</button>
+        </div>
+    </div>
+    @if (coLoc)
+    {
+        <div class="mt-2"><a asp-action="Index" asp-route-muc="@muc" class="small">Xóa bộ lọc</a></div>
+    }
+</form>
+
 @if (Model.Count == 0)
 {
-    <div class="alert alert-light border">Chưa có đề nghị nào!</div>
+    <div class="alert alert-light border">@(coLoc ? "Không tìm thấy đề nghị phù hợp!" : "Chưa có đề nghị nào!")</div>
 }
 else
 {
+    <div class="text-muted small mb-2">Tìm thấy @Model.Count đề nghị</div>
     <table class="table table-bordered align-middle">
         <thead class="table-light">
             <tr>

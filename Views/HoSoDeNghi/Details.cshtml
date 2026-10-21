@@ -10,6 +10,8 @@
     var buocMo = Model.BuocXuLyHoSos.Where(b => b.ThoiDiemHoanTat == null).OrderByDescending(b => b.ThoiDiemNhan).FirstOrDefault();
     bool dangCho = buocMo != null && Model.TrangThai == TrangThaiHoSo.ChoDuyet;
     bool quaHan = dangCho && DateTime.Now > buocMo!.HanXuLy;
+    bool canXuLy = ViewBag.CanXuLy == true;
+    bool chuaDenLuot = ViewBag.ChuaDenLuot == true;
 }
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3 class="mb-0">
@@ -105,6 +107,41 @@
     </div>
 
     <div class="col-lg-5">
+        @if (canXuLy)
+        {
+            <div class="card border-primary mb-3">
+                <div class="card-header bg-primary text-white">Xử lý đề nghị</div>
+                <div class="card-body">
+                    <form method="post" asp-controller="PheDuyet" asp-action="Duyet" asp-route-id="@Model.MaHoSo">
+                        <label class="form-label">
+                            Ý kiến / lý do
+                            <span class="text-muted small">(bắt buộc khi từ chối hoặc yêu cầu chỉnh sửa)</span>
+                        </label>
+                        <textarea name="yKien" id="yKien" rows="3" class="form-control mb-3"></textarea>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-success"
+                                    onclick="return xacNhan(this, false, 'Xác nhận phê duyệt đề nghị này?')">
+                                Phê duyệt
+                            </button>
+                            <button type="submit" class="btn btn-info text-dark"
+                                    asp-controller="PheDuyet" asp-action="YeuCauChinhSua" asp-route-id="@Model.MaHoSo"
+                                    onclick="return xacNhan(this, true, 'Gửi yêu cầu chỉnh sửa cho người đề nghị?')">
+                                Yêu cầu chỉnh sửa
+                            </button>
+                            <button type="submit" class="btn btn-danger"
+                                    asp-controller="PheDuyet" asp-action="TuChoi" asp-route-id="@Model.MaHoSo"
+                                    onclick="return xacNhan(this, true, 'Từ chối đề nghị này?')">
+                                Từ chối
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+        else if (chuaDenLuot)
+        {
+            <div class="alert alert-secondary">Đề nghị này đang ở bước khác, chưa đến lượt bạn xử lý. Bạn chỉ có thể xem thông tin.</div>
+        }
         <div class="card mb-3">
             <div class="card-header">Bước xử lý hiện tại</div>
             <div class="card-body">
@@ -164,3 +201,15 @@
         }
     </ul>
 </div>
+
+<script>
+    function xacNhan(btn, batBuocYKien, thongDiep) {
+        const y = document.getElementById('yKien');
+        if (batBuocYKien && (!y || y.value.trim() === '')) {
+            alert('Vui lòng nhập ý kiến / lý do trước khi thực hiện thao tác này.');
+            if (y) y.focus();
+            return false;
+        }
+        return confirm(thongDiep);
+    }
+</script>
