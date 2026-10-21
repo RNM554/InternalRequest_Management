@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Danh sách đề nghị";
     string muc = ViewBag.Muc;
+    bool laQuanTri = ViewBag.LaQuanTri == true;
     bool laPheDuyet = ViewBag.LaPheDuyet == true;
     bool coLoc = ViewBag.CoLoc == true;
     var loaiList = (List<LoaiDeNghi>)ViewBag.LoaiList;
@@ -26,13 +27,20 @@
     <div class="alert alert-danger">@TempData["Loi"]</div>
 }
 
-@if (laPheDuyet)
-{
-    <ul class="nav nav-tabs mb-3">
+<ul class="nav nav-tabs mb-3">
+    @if (User.IsInRole("Người đề nghị") || User.IsInRole("Người phê duyệt"))
+    {
         <li class="nav-item"><a class="nav-link @(muc == "cuatoi" ? "active" : "")" asp-action="Index" asp-route-muc="cuatoi">Đề nghị của tôi</a></li>
+    }
+    @if (laPheDuyet)
+    {
         <li class="nav-item"><a class="nav-link @(muc == "canxuly" ? "active" : "")" asp-action="Index" asp-route-muc="canxuly">Cần tôi xử lý</a></li>
-    </ul>
-}
+    }
+    @if (laQuanTri)
+    {
+        <li class="nav-item"><a class="nav-link @(muc == "tatca" ? "active" : "")" asp-action="Index" asp-route-muc="tatca">Tất cả đề nghị</a></li>
+    }
+</ul>
 
 <form method="get" asp-action="Index" class="card card-body mb-3">
     <input type="hidden" name="muc" value="@muc" />

@@ -14,7 +14,7 @@
             <div class="collapse navbar-collapse">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
-                    @if (User.IsInRole("Người đề nghị") || User.IsInRole("Người phê duyệt"))
+                    @if (User.IsInRole("Người đề nghị") || User.IsInRole("Người phê duyệt") || User.IsInRole("Quản trị viên"))
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="HoSoDeNghi" asp-action="Index">Đề nghị</a></li>
                     }

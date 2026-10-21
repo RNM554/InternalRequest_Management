@@ -32,7 +32,10 @@ namespace InternalRequest_Management.Controllers
         {
             int me = Me;
             bool laPheDuyet = User.IsInRole(TenVaiTro.NguoiPheDuyet);
-            if (muc != "canxuly" || !laPheDuyet) muc = "cuatoi";
+            bool laQuanTri = User.IsInRole(TenVaiTro.QuanTriVien);
+            if (muc == "tatca" && laQuanTri) { }
+            else if (muc == "canxuly" && laPheDuyet) { }
+            else muc = (laQuanTri && !laPheDuyet && !User.IsInRole(TenVaiTro.NguoiDeNghi)) ? "tatca" : "cuatoi";
 
             IQueryable<HoSoDeNghi> q = _db.HoSoDeNghis
                 .Include(h => h.LoaiDeNghi)
@@ -44,6 +47,10 @@ namespace InternalRequest_Management.Controllers
             if (muc == "canxuly")
                 q = q.Where(h => h.TrangThai == TrangThaiHoSo.ChoDuyet
                               && h.BuocHienTai != null && h.BuocHienTai.MaNguoiDung == me);
+            else if (muc == "tatca")
+            {
+                // quản trị viên xem tất cả, không giới hạn
+            }
             else
                 q = q.Where(h => h.MaNguoiDung == me);
 
@@ -70,6 +77,7 @@ namespace InternalRequest_Management.Controllers
 
             ViewBag.Muc = muc;
             ViewBag.LaPheDuyet = laPheDuyet;
+            ViewBag.LaQuanTri = laQuanTri;
             ViewBag.CoLoc = coLoc;
             ViewBag.LoaiList = await _db.LoaiDeNghis.OrderBy(x => x.TenLoai).ToListAsync();
             ViewBag.TuKhoa = tuKhoa;
