@@ -1,4 +1,33 @@
-﻿<!DOCTYPE html>
+﻿@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using InternalRequest_Management.Models
+@inject InternalRequest_Management.Data.ApplicationDbContext Db
+@{
+    var ctl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var muc = Context.Request.Query["muc"].ToString();
+    bool dangNhap = User.Identity?.IsAuthenticated == true;
+    bool laDeNghi = User.IsInRole(TenVaiTro.NguoiDeNghi);
+    bool laPheDuyet = User.IsInRole(TenVaiTro.NguoiPheDuyet);
+    bool laQuanTri = User.IsInRole(TenVaiTro.QuanTriVien);
+    int maToi = 0;
+    int canXuLy = 0;
+    string hoTen = User.Identity?.Name ?? "";
+    string vaiTroText = string.Join(", ", User.Claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value));
+
+    if (dangNhap)
+    {
+        int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out maToi);
+        if (laPheDuyet)
+        {
+            canXuLy = await Db.BuocXuLyHoSos.CountAsync(b => b.MaNguoiDung == maToi
+                && b.ThoiDiemHoanTat == null && b.HoSoDeNghi!.TrangThai == TrangThaiHoSo.ChoDuyet);
+        }
+    }
+    string On(bool b) => b ? "active" : "";
+    bool trangDS = ctl == "HoSoDeNghi" && act == "Index";
+}
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
@@ -8,55 +37,149 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container-fluid">
-            <a class="navbar-brand" asp-controller="Home" asp-action="Index">Phê duyệt đề nghị</a>
-            <div class="collapse navbar-collapse">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index">Trang chủ</a></li>
-                    @if (User.IsInRole("Người đề nghị") || User.IsInRole("Người phê duyệt") || User.IsInRole("Quản trị viên"))
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="HoSoDeNghi" asp-action="Index">Đề nghị</a></li>
-                    }
-                    @if (User.IsInRole("Người phê duyệt") || User.IsInRole("Quản trị viên"))
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="GiamSat" asp-action="QuaHan">Giám sát quá hạn</a></li>
-                    }
-                    @if (User.IsInRole("Người phê duyệt") || User.IsInRole("Quản trị viên"))
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="ThongKe" asp-action="Index">Thống kê</a></li>
-                    }
-                    @if (User.IsInRole("Quản trị viên"))
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="LoaiDeNghi" asp-action="Index">Loại đề nghị</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-controller="QuyTrinhPheDuyet" asp-action="Index">Quy trình phê duyệt</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-controller="NguoiDung" asp-action="Index">Người dùng</a></li>
-                    }
-                </ul>
-                @if (User.Identity?.IsAuthenticated == true)
+    <header class="topbar">
+        @if (dangNhap)
+        {
+            <button type="button" id="sbToggle" class="icon-btn d-lg-none" aria-label="Menu">☰</button>
+        }
+        <a class="brand" asp-controller="Home" asp-action="Index">PHÊ DUYỆT NỘI BỘ</a>
+
+        @if (dangNhap)
+        {
+            <form method="get" asp-controller="HoSoDeNghi" asp-action="Index" class="quick-search">
+                <input type="text" name="tuKhoa" placeholder="Tìm nhanh đề nghị..." />
+            </form>
+
+            <div class="topbar-right">
+                @if (laPheDuyet)
                 {
-                    <span class="navbar-text text-white me-3">@User.Identity.Name</span>
-                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                        <button type="submit" class="btn btn-outline-light btn-sm">Đăng xuất</button>
-                    </form>
+                    <a class="bell" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly" title="Đề nghị đang chờ bạn xử lý">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>
+                        @if (canXuLy > 0)
+                        {
+                            <span class="bell-badge">@canXuLy</span>
+                        }
+                    </a>
                 }
+                <div class="dropdown">
+                    <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar @UiHelper.AvatarClass(maToi)">@UiHelper.Initials(hoTen)</span>
+                        <span class="d-none d-md-block">
+                            <span class="u-name">@hoTen</span>
+                            <span class="u-role">@vaiTroText</span>
+                        </span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" asp-controller="TaiKhoan" asp-action="Index">Tài khoản của tôi</a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button type="submit" class="dropdown-item">Đăng xuất</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        }
+    </header>
+
+    @if (dangNhap)
+    {
+        <nav class="sidebar" id="sidebar">
+            @if (laDeNghi)
+            {
+                <a class="btn-create" asp-controller="HoSoDeNghi" asp-action="Create">+ TẠO ĐỀ NGHỊ MỚI</a>
+            }
+
+            <a class="side-link @On(ctl == "Home")" asp-controller="Home" asp-action="Index">Trang chủ</a>
+
+            <div class="side-title">Đề nghị</div>
+            @if (laDeNghi || laPheDuyet)
+            {
+                <a class="side-link @On(trangDS && muc != "canxuly" && muc != "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="cuatoi">Đề nghị của tôi</a>
+            }
+            @if (laPheDuyet)
+            {
+                <a class="side-link @On(trangDS && muc == "canxuly")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
+                    <span>Cần tôi xử lý</span>
+                    @if (canXuLy > 0)
+                    {
+                        <span class="side-badge">@canXuLy</span>
+                    }
+                </a>
+            }
+            @if (laQuanTri)
+            {
+                <a class="side-link @On(trangDS && muc == "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="tatca">Tất cả đề nghị</a>
+            }
+
+            @if (laPheDuyet || laQuanTri)
+            {
+                <div class="side-title">Giám sát</div>
+                <a class="side-link @On(ctl == "GiamSat")" asp-controller="GiamSat" asp-action="QuaHan">Hồ sơ quá hạn</a>
+                <a class="side-link @On(ctl == "ThongKe")" asp-controller="ThongKe" asp-action="Index">Báo cáo và thống kê</a>
+            }
+
+            @if (laQuanTri)
+            {
+                <div class="side-title">Quản trị</div>
+                <a class="side-link @On(ctl == "NguoiDung")" asp-controller="NguoiDung" asp-action="Index">Người dùng và phân quyền</a>
+                <a class="side-link @On(ctl == "LoaiDeNghi")" asp-controller="LoaiDeNghi" asp-action="Index">Loại đề nghị</a>
+                <a class="side-link @On(ctl == "QuyTrinhPheDuyet")" asp-controller="QuyTrinhPheDuyet" asp-action="Index">Quy trình phê duyệt</a>
+            }
+
+            <div class="side-title">Cá nhân</div>
+            <a class="side-link @On(ctl == "TaiKhoan")" asp-controller="TaiKhoan" asp-action="Index">Tài khoản của tôi</a>
+        </nav>
+    }
+
+    <main class="main">
+        <div class="main-inner">
+            @RenderBody()
+        </div>
+    </main>
+
+    <!-- Hộp xác nhận dùng chung cho mọi form có thuộc tính data-msg -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Xác nhận</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="confirmMsg"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="button" class="btn btn-primary" id="confirmOk">Đồng ý</button>
+                </div>
             </div>
         </div>
-    </nav>
-
-    <main class="container py-4">
-        @RenderBody()
-    </main>
+    </div>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Mọi form có thuộc tính data-msg sẽ hỏi xác nhận trước khi gửi
-        document.querySelectorAll('form[data-msg]').forEach(f => {
-            f.addEventListener('submit', e => {
-                if (!confirm(f.dataset.msg)) e.preventDefault();
+        (function () {
+            const tg = document.getElementById('sbToggle');
+            const sb = document.getElementById('sidebar');
+            if (tg && sb) tg.addEventListener('click', () => sb.classList.toggle('show'));
+
+            const el = document.getElementById('confirmModal');
+            const modal = new bootstrap.Modal(el);
+            let dangCho = null;
+            document.querySelectorAll('form[data-msg]').forEach(f => {
+                f.addEventListener('submit', e => {
+                    if (f.dataset.ok === '1') return;
+                    e.preventDefault();
+                    dangCho = f;
+                    document.getElementById('confirmMsg').textContent = f.dataset.msg;
+                    modal.show();
+                });
             });
-        });
+            document.getElementById('confirmOk').addEventListener('click', () => {
+                if (dangCho) { dangCho.dataset.ok = '1'; modal.hide(); dangCho.submit(); }
+            });
+        })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

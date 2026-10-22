@@ -43,6 +43,7 @@ namespace InternalRequest_Management.Models
 
     public static class TrangThaiUi
     {
+        // Màu cũ (dùng cho trang chủ và các trang khác)
         public static string Badge(string trangThai) => trangThai switch
         {
             TrangThaiHoSo.Nhap => "bg-secondary",
@@ -53,5 +54,30 @@ namespace InternalRequest_Management.Models
             TrangThaiHoSo.DaHuy => "bg-dark",
             _ => "bg-light text-dark"
         };
+
+        // Nhãn dạng viên thuốc (danh sách và chi tiết)
+        public static string Pill(string trangThai) => trangThai switch
+        {
+            TrangThaiHoSo.Nhap => "pill pill-draft",
+            TrangThaiHoSo.ChoDuyet => "pill pill-wait",
+            TrangThaiHoSo.ChoChinhSua => "pill pill-edit",
+            TrangThaiHoSo.DaDuyet => "pill pill-ok",
+            TrangThaiHoSo.DaTuChoi => "pill pill-bad",
+            TrangThaiHoSo.DaHuy => "pill pill-cancel",
+            _ => "pill pill-draft"
+        };
+    }
+
+    public static class UiHelper
+    {
+        // Chữ cái đầu của họ và tên, ví dụ "Nguyễn Văn An" thành "NA"
+        public static string Initials(string? ten)
+        {
+            if (string.IsNullOrWhiteSpace(ten)) return "?";
+            var p = ten.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return p.Length == 1 ? p[0][..1].ToUpper() : (p[0][..1] + p[^1][..1]).ToUpper();
+        }
+
+        public static string AvatarClass(int id) => "av-" + (Math.Abs(id) % 6);
     }
 }

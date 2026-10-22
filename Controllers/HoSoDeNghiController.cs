@@ -254,6 +254,7 @@ namespace InternalRequest_Management.Controllers
             var h = await _db.HoSoDeNghis
                 .Include(x => x.LoaiDeNghi)
                 .Include(x => x.NguoiDeNghi)
+                .Include(x => x.QuyTrinhPheDuyet).ThenInclude(q => q!.BuocQuyTrinhs).ThenInclude(b => b.NguoiXuLy)
                 .Include(x => x.BuocHienTai).ThenInclude(b => b!.NguoiXuLy)
                 .Include(x => x.BuocXuLyHoSos).ThenInclude(b => b.BuocQuyTrinh)
                 .Include(x => x.BuocXuLyHoSos).ThenInclude(b => b.NguoiXuLy)
