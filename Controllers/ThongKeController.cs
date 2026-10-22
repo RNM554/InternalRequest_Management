@@ -1,4 +1,6 @@
-﻿using ClosedXML.Excel;
+﻿using System.Text;
+using InternalRequest_Management.Services;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +14,12 @@ namespace InternalRequest_Management.Controllers
     {
         private const int MauNhoDuoi = 5;
         private readonly ApplicationDbContext _db;
+        private readonly GeminiService _ai;
 
-        public ThongKeController(ApplicationDbContext db)
+        public ThongKeController(ApplicationDbContext db, GeminiService ai)
         {
             _db = db;
+            _ai = ai;
         }
 
         public async Task<IActionResult> Index(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
@@ -74,6 +78,65 @@ namespace InternalRequest_Management.Controllers
             return File(ms.ToArray(),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 $"ThongKe_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+        }
+
+        // ---------- Nhận xét bằng AI ----------
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> NhanXet(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
+        {
+            var vm = await Tinh(tuNgay, denNgay, maLoai);
+            if (vm.TongLuot == 0)
+                return Json(new { ok = false, text = "Chưa có dữ liệu trong khoảng thời gian đã chọn để phân tích." });
+
+            // Hạn xử lý quy định của từng bước, để AI so sánh với thời gian thực tế
+            var ids = vm.Buocs.Select(b => b.MaBuoc).ToList();
+            var han = await _db.BuocQuyTrinhs
+                .Where(b => ids.Contains(b.MaBuoc))
+                .ToDictionaryAsync(b => b.MaBuoc, b => b.ThoiHanXuLyGio);
+
+            // Tình hình hiện tại
+            var now = DateTime.Now;
+            var dangMo = _db.BuocXuLyHoSos
+                .Where(b => b.ThoiDiemHoanTat == null && b.HoSoDeNghi!.TrangThai == TrangThaiHoSo.ChoDuyet);
+            int dangCho = await dangMo.CountAsync();
+            int dangQuaHan = await dangMo.CountAsync(b => b.HanXuLy < now);
+
+            string khoang = (tuNgay.HasValue || denNgay.HasValue)
+                ? $"từ {tuNgay?.ToString("dd/MM/yyyy") ?? "đầu"} đến {denNgay?.ToString("dd/MM/yyyy") ?? "nay"}"
+                : "toàn bộ thời gian";
+
+            var sb = new StringBuilder();
+            sb.AppendLine("Bạn là chuyên viên phân tích quy trình phê duyệt nội bộ, viết nhận xét cho người quản lý.");
+            sb.AppendLine("Chỉ dựa vào số liệu bên dưới, không bịa số liệu. Trả lời bằng tiếng Việt, tối đa 200 từ, theo đúng ba phần:");
+            sb.AppendLine("1) Nhận định chung: 2 câu về mức độ chậm trễ của toàn hệ thống.");
+            sb.AppendLine("2) Bước cần ưu tiên: nêu bước nghẽn nhất, so thời gian thực tế với hạn quy định, tỷ lệ quá hạn. Nguyên nhân chỉ được viết dạng \"có thể do...\", không khẳng định.");
+            sb.AppendLine("3) Gợi ý: 2 đến 3 hành động cụ thể (điều chỉnh hạn xử lý, bổ sung người duyệt dự phòng, nhắc việc, rút gọn bước...).");
+            sb.AppendLine("Bước có ít hơn 5 lượt xử lý là mẫu nhỏ: chỉ ghi chú \"chưa đủ căn cứ kết luận\", không rút ra nhận định mạnh.");
+            sb.AppendLine("Không nêu tên người, vì dữ liệu về người xử lý đã được ẩn danh.");
+            sb.AppendLine();
+            sb.AppendLine($"PHẠM VI: {khoang}.");
+            sb.AppendLine($"TỔNG QUAN: {vm.TongLuot} lượt xử lý đã hoàn tất, thời gian trung bình {vm.TbChung:0.0} giờ, " +
+                          $"{vm.TongQuaHan} lượt quá hạn ({vm.TyLeQuaHan:0.#}%).");
+            sb.AppendLine($"HIỆN TẠI: {dangCho} hồ sơ đang chờ duyệt, trong đó {dangQuaHan} hồ sơ đã quá hạn.");
+            sb.AppendLine();
+            sb.AppendLine("CÁC BƯỚC (xếp từ chậm nhất):");
+            foreach (var b in vm.Buocs.Take(8))
+            {
+                string hanQd = han.TryGetValue(b.MaBuoc, out var g) ? $"{g} giờ" : "không rõ";
+                sb.AppendLine($"- Bước \"{b.TenBuoc}\" (loại {b.TenLoai}): {b.SoLuot} lượt, trung bình {b.TbGio:0.0} giờ, " +
+                              $"lớn nhất {b.MaxGio:0.0} giờ, hạn quy định {hanQd}, quá hạn {b.SoQuaHan}/{b.SoLuot} lượt" +
+                              (b.MauNho ? " [MẪU NHỎ]" : "") + ".");
+            }
+            sb.AppendLine();
+            sb.AppendLine("NGƯỜI XỬ LÝ (ẩn danh, xếp từ chậm nhất):");
+            int stt = 1;
+            foreach (var n in vm.Nguois.Take(5))
+            {
+                sb.AppendLine($"- Người xử lý {stt++}: {n.SoLuot} lượt, trung bình {n.TbGio:0.0} giờ, quá hạn {n.SoQuaHan} lượt.");
+            }
+
+            var (text, loi) = await _ai.HoiAsync(sb.ToString(), HttpContext.RequestAborted);
+            return Json(new { ok = loi == null, text = text ?? loi });
         }
 
         // ---------- Tính số liệu ----------
