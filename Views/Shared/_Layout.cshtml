@@ -51,16 +51,20 @@
             </form>
 
             <div class="topbar-right">
-                @if (laPheDuyet)
-                {
-                    <a class="bell" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly" title="Đề nghị đang chờ bạn xử lý">
+                <div class="dropdown" id="bellWrap" data-uid="@maToi" data-url="@Url.Action("Lay", "ThongBao")">
+                    <button type="button" class="bell bell-btn" id="bellBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>
-                        @if (canXuLy > 0)
+                        <span class="bell-badge d-none" id="bellBadge"></span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end notif-panel">
+                        <div class="notif-head">Thông báo</div>
+                        <div class="notif-list" id="notifList"><div class="notif-empty">Đang tải...</div></div>
+                        @if (laPheDuyet)
                         {
-                            <span class="bell-badge">@canXuLy</span>
+                            <a class="notif-foot" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">Xem các đề nghị cần xử lý</a>
                         }
-                    </a>
-                }
+                    </div>
+                </div>
                 <div class="dropdown">
                     <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="avatar @UiHelper.AvatarClass(maToi)">@UiHelper.Initials(hoTen)</span>
@@ -179,6 +183,90 @@
             document.getElementById('confirmOk').addEventListener('click', () => {
                 if (dangCho) { dangCho.dataset.ok = '1'; modal.hide(); dangCho.submit(); }
             });
+        })();
+    </script>
+    <script>
+        (function () {
+            const wrap = document.getElementById('bellWrap');
+            if (!wrap) return;
+            const key = 'tb_seen_' + wrap.dataset.uid;
+            const badge = document.getElementById('bellBadge');
+            const list = document.getElementById('notifList');
+            let items = [];
+
+            const layMoc = () => Number(localStorage.getItem(key) || 0);
+
+            function truoc(ms) {
+                const s = Math.floor((Date.now() - ms) / 1000);
+                if (s < 60) return 'vừa xong';
+                const m = Math.floor(s / 60);
+                if (m < 60) return m + ' phút trước';
+                const h = Math.floor(m / 60);
+                if (h < 24) return h + ' giờ trước';
+                const d = Math.floor(h / 24);
+                if (d < 30) return d + ' ngày trước';
+                return new Date(ms).toLocaleDateString('vi-VN');
+            }
+
+            const bieuTuong = { cho: '!', quahan: '!', duyet: '✓', tuchoi: '✕', chinhsua: '✎' };
+
+            function veBadge() {
+                const n = items.filter(x => x.t > layMoc()).length;
+                badge.textContent = n > 9 ? '9+' : n;
+                badge.classList.toggle('d-none', n === 0);
+            }
+
+            function veDanhSach(moc) {
+                list.innerHTML = '';
+                if (items.length === 0) {
+                    const e = document.createElement('div');
+                    e.className = 'notif-empty';
+                    e.textContent = 'Chưa có thông báo nào.';
+                    list.appendChild(e);
+                    return;
+                }
+                items.forEach(x => {
+                    const a = document.createElement('a');
+                    a.href = x.url;
+                    a.className = 'notif-item' + (x.t > moc ? ' unread' : '');
+
+                    const ico = document.createElement('div');
+                    ico.className = 'notif-ico ni-' + x.loai;
+                    ico.textContent = bieuTuong[x.loai] || '•';
+
+                    const body = document.createElement('div');
+                    body.className = 'notif-text';
+                    const t1 = document.createElement('div'); t1.textContent = x.text;
+                    const t2 = document.createElement('div'); t2.className = 'notif-sub'; t2.textContent = x.sub;
+                    const t3 = document.createElement('div'); t3.className = 'notif-time'; t3.textContent = truoc(x.t);
+                    body.append(t1, t2, t3);
+
+                    a.append(ico, body);
+                    list.appendChild(a);
+                });
+            }
+
+            async function tai() {
+                try {
+                    const r = await fetch(wrap.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!r.ok) return;
+                    const j = await r.json();
+                    items = j.items || [];
+                    veBadge();
+                } catch (e) { }
+            }
+
+            // Mở chuông: tải mới, hiện danh sách (mục mới được tô xanh), rồi đánh dấu đã xem
+            wrap.addEventListener('show.bs.dropdown', async () => {
+                const mocCu = layMoc();
+                await tai();
+                veDanhSach(mocCu);
+                localStorage.setItem(key, String(Date.now()));
+                badge.classList.add('d-none');
+            });
+
+            tai();
+            setInterval(tai, 60000);
         })();
     </script>
     @await RenderSectionAsync("Scripts", required: false)
