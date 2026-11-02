@@ -48,7 +48,7 @@
                 <option value="">-- Không chọn --</option>
                 @foreach (var p in phongBanList)
                 {
-                    <option value="@p.MaPhongBan" selected="@(Model.MaPhongBan == p.MaPhongBan)">@p.TenPhongBan</option>
+                    <option value="@p.MaPhongBan" selected="@(Model.MaPhongBan == p.MaPhongBan)">@(p.TrangThai? p.TenPhongBan: p.TenPhongBan + " (ngừng hoạt động)")</option>
                 }
             </select>
         </div>

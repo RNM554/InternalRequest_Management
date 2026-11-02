@@ -192,8 +192,15 @@ namespace InternalRequest_Management.Controllers
 
         private async Task NapDanhSach(int maHienTai)
         {
+            // Giữ cả phòng ban hiện tại của người đang sửa, kể cả khi nó đã ngừng hoạt động
+            int? pbHienTai = maHienTai > 0
+                ? await _db.NguoiDungs.Where(x => x.MaNguoiDung == maHienTai).Select(x => x.MaPhongBan).FirstOrDefaultAsync()
+                : null;
+
             ViewBag.VaiTroList = await _db.VaiTros.OrderBy(v => v.MaVaiTro).ToListAsync();
-            ViewBag.PhongBanList = await _db.PhongBans.Where(p => p.TrangThai).OrderBy(p => p.TenPhongBan).ToListAsync();
+            ViewBag.PhongBanList = await _db.PhongBans
+                .Where(p => p.TrangThai || p.MaPhongBan == pbHienTai)
+                .OrderBy(p => p.TenPhongBan).ToListAsync();
             ViewBag.ChucDanhList = await _db.ChucDanhs.OrderBy(c => c.TenChucDanh).ToListAsync();
             ViewBag.QuanLyList = await _db.NguoiDungs
                 .Where(u => u.TrangThai && u.MaNguoiDung != maHienTai)
