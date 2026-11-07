@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InternalRequest_Management.Data;
 using InternalRequest_Management.Models;
+using InternalRequest_Management.Services;
 
 namespace InternalRequest_Management.Controllers
 {
@@ -12,10 +13,12 @@ namespace InternalRequest_Management.Controllers
     public class HomeController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly PhamViService _pv;
 
-        public HomeController(ApplicationDbContext db)
+        public HomeController(ApplicationDbContext db, PhamViService pv)
         {
             _db = db;
+            _pv = pv;
         }
 
         public async Task<IActionResult> Index()
@@ -46,11 +49,15 @@ namespace InternalRequest_Management.Controllers
 
             if (laPheDuyet || laQuanTri)
             {
+                var pv = await _pv.LayAsync(User);
+                var trong = _db.HoSoDeNghis.TrongPhamVi(pv).Select(h => h.MaHoSo);
+
                 var mo = _db.BuocXuLyHoSos.Where(b => b.ThoiDiemHoanTat == null
-                    && b.HoSoDeNghi!.TrangThai == TrangThaiHoSo.ChoDuyet);
+                    && b.HoSoDeNghi!.TrangThai == TrangThaiHoSo.ChoDuyet && trong.Contains(b.MaHoSo));
                 ViewBag.HeThongDangCho = await mo.CountAsync();
                 ViewBag.HeThongQuaHan = await mo.CountAsync(b => b.HanXuLy < now);
-                ViewBag.TongHoSo = await _db.HoSoDeNghis.CountAsync();
+                ViewBag.TongHoSo = await _db.HoSoDeNghis.TrongPhamVi(pv).CountAsync();
+                ViewBag.PhamVi = pv.Nhan;
             }
 
             return View();

@@ -15,6 +15,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<QuyTrinhService>();
 
+builder.Services.AddScoped<PhamViService>();
+
 builder.Services.AddHttpClient<GeminiService>(c => c.Timeout = TimeSpan.FromSeconds(40));
 
 // Đăng nhập bằng Cookie (sẽ dùng ở bước sau)

@@ -17,11 +17,13 @@ namespace InternalRequest_Management.Controllers
 
         private readonly ApplicationDbContext _db;
         private readonly QuyTrinhService _qt;
+        private readonly PhamViService _pv;
 
-        public HoSoDeNghiController(ApplicationDbContext db, QuyTrinhService qt)
+        public HoSoDeNghiController(ApplicationDbContext db, QuyTrinhService qt, PhamViService pv)
         {
             _db = db;
             _qt = qt;
+            _pv = pv;
         }
 
         private int Me => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -342,6 +344,15 @@ namespace InternalRequest_Management.Controllers
             if (User.IsInRole(TenVaiTro.QuanTriVien)) return true;
             int me = Me;
             if (h.MaNguoiDung == me) return true;
+            // Người phê duyệt xem được đề nghị của người thuộc phạm vi phòng ban mình
+            if (User.IsInRole(TenVaiTro.NguoiPheDuyet))
+            {
+                var pv = await _pv.LayAsync(User);
+                if (pv.TatCa) return true;
+                var pb = await _db.NguoiDungs.Where(u => u.MaNguoiDung == h.MaNguoiDung)
+                    .Select(u => u.MaPhongBan).FirstOrDefaultAsync();
+                if (pb != null && pv.PhongBanIds.Contains(pb.Value)) return true;
+            }
             if (h.MaQuyTrinh != null &&
                 await _db.BuocQuyTrinhs.AnyAsync(b => b.MaQuyTrinh == h.MaQuyTrinh && b.MaNguoiDung == me))
                 return true;

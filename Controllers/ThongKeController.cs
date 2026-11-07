@@ -15,23 +15,27 @@ namespace InternalRequest_Management.Controllers
         private const int MauNhoDuoi = 5;
         private readonly ApplicationDbContext _db;
         private readonly GeminiService _ai;
+        private readonly PhamViService _pv;
 
-        public ThongKeController(ApplicationDbContext db, GeminiService ai)
+        public ThongKeController(ApplicationDbContext db, GeminiService ai, PhamViService pv)
         {
             _db = db;
             _ai = ai;
+            _pv = pv;
         }
 
         public async Task<IActionResult> Index(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
         {
-            var vm = await Tinh(tuNgay, denNgay, maLoai);
+            var pv = await _pv.LayAsync(User);
+            var vm = await Tinh(tuNgay, denNgay, maLoai, pv);
             ViewBag.LoaiList = await _db.LoaiDeNghis.OrderBy(x => x.TenLoai).ToListAsync();
+            ViewBag.PhamVi = pv.Nhan;
             return View(vm);
         }
 
         public async Task<IActionResult> XuatExcel(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
         {
-            var vm = await Tinh(tuNgay, denNgay, maLoai);
+            var vm = await Tinh(tuNgay, denNgay, maLoai, await _pv.LayAsync(User));
 
             using var wb = new XLWorkbook();
 
@@ -84,7 +88,8 @@ namespace InternalRequest_Management.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> NhanXet(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
         {
-            var vm = await Tinh(tuNgay, denNgay, maLoai);
+            var pv = await _pv.LayAsync(User);
+            var vm = await Tinh(tuNgay, denNgay, maLoai, pv);
             if (vm.TongLuot == 0)
                 return Json(new { ok = false, text = "Chưa có dữ liệu trong khoảng thời gian đã chọn để phân tích." });
 
@@ -98,6 +103,11 @@ namespace InternalRequest_Management.Controllers
             var now = DateTime.Now;
             var dangMo = _db.BuocXuLyHoSos
                 .Where(b => b.ThoiDiemHoanTat == null && b.HoSoDeNghi!.TrangThai == TrangThaiHoSo.ChoDuyet);
+            if (!pv.TatCa)
+            {
+                var trong = _db.HoSoDeNghis.TrongPhamVi(pv).Select(h => h.MaHoSo);
+                dangMo = dangMo.Where(b => trong.Contains(b.MaHoSo));
+            }
             int dangCho = await dangMo.CountAsync();
             int dangQuaHan = await dangMo.CountAsync(b => b.HanXuLy < now);
 
@@ -115,6 +125,7 @@ namespace InternalRequest_Management.Controllers
             sb.AppendLine("Không nêu tên người, vì dữ liệu về người xử lý đã được ẩn danh.");
             sb.AppendLine();
             sb.AppendLine($"PHẠM VI: {khoang}.");
+            sb.AppendLine($"PHẠM VI DỮ LIỆU: {pv.Nhan}.");
             sb.AppendLine($"TỔNG QUAN: {vm.TongLuot} lượt xử lý đã hoàn tất, thời gian trung bình {vm.TbChung:0.0} giờ, " +
                           $"{vm.TongQuaHan} lượt quá hạn ({vm.TyLeQuaHan:0.#}%).");
             sb.AppendLine($"HIỆN TẠI: {dangCho} hồ sơ đang chờ duyệt, trong đó {dangQuaHan} hồ sơ đã quá hạn.");
@@ -140,12 +151,18 @@ namespace InternalRequest_Management.Controllers
         }
 
         // ---------- Tính số liệu ----------
-        private async Task<ThongKeVm> Tinh(DateTime? tuNgay, DateTime? denNgay, int? maLoai)
+        private async Task<ThongKeVm> Tinh(DateTime? tuNgay, DateTime? denNgay, int? maLoai, PhamVi pv)
         {
             var vm = new ThongKeVm { TuNgay = tuNgay, DenNgay = denNgay, MaLoai = maLoai };
 
             var q = _db.BuocXuLyHoSos
                 .Where(b => b.ThoiDiemHoanTat != null && b.ThoiGianXuLyGio != null);
+
+            if (!pv.TatCa)
+            {
+                var trong = _db.HoSoDeNghis.TrongPhamVi(pv).Select(h => h.MaHoSo);
+                q = q.Where(b => trong.Contains(b.MaHoSo));
+            }
 
             if (tuNgay.HasValue) q = q.Where(b => b.ThoiDiemHoanTat >= tuNgay.Value.Date);
             if (denNgay.HasValue) q = q.Where(b => b.ThoiDiemHoanTat < denNgay.Value.Date.AddDays(1));
@@ -205,7 +222,7 @@ namespace InternalRequest_Management.Controllers
             }
 
             // Số hồ sơ theo trạng thái (theo ngày tạo)
-            var hs = _db.HoSoDeNghis.AsQueryable();
+            var hs = _db.HoSoDeNghis.TrongPhamVi(pv);
             if (tuNgay.HasValue) hs = hs.Where(h => h.NgayTao >= tuNgay.Value.Date);
             if (denNgay.HasValue) hs = hs.Where(h => h.NgayTao < denNgay.Value.Date.AddDays(1));
             if (maLoai.HasValue && maLoai > 0) hs = hs.Where(h => h.MaLoai == maLoai);
