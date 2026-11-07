@@ -4,42 +4,57 @@
     bool laDeNghi = User.IsInRole("Người đề nghị");
     bool laPheDuyet = User.IsInRole("Người phê duyệt");
     bool laQuanTri = User.IsInRole("Quản trị viên");
-    string[] cacTrangThai = { TrangThaiHoSo.Nhap, TrangThaiHoSo.ChoDuyet, TrangThaiHoSo.ChoChinhSua,
-                              TrangThaiHoSo.DaDuyet, TrangThaiHoSo.DaTuChoi, TrangThaiHoSo.DaHuy };
+    var cuaToi = ViewBag.CuaToi as Dictionary<string, int> ?? new Dictionary<string, int>();
+
+    // trạng thái -> (icon, màu thẻ)
+    var kieu = new (string Ten, string Icon, string Mau)[]
+    {
+        (TrangThaiHoSo.Nhap, "i-pencil", "sc-gray"),
+        (TrangThaiHoSo.ChoDuyet, "i-clock", "sc-amber"),
+        (TrangThaiHoSo.ChoChinhSua, "i-edit", "sc-teal"),
+        (TrangThaiHoSo.DaDuyet, "i-check", "sc-green"),
+        (TrangThaiHoSo.DaTuChoi, "i-x", "sc-red"),
+        (TrangThaiHoSo.DaHuy, "i-ban", "sc-gray")
+    };
 }
-<h3>Xin chào, @User.Identity?.Name</h3>
-<p class="text-muted">
-    Vai trò: @string.Join(", ", User.Claims
-        .Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value))
-</p>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-home" /></svg></span>
+    <h2 class="page-title-xl">Trang chủ</h2>
+</div>
+
+<div class="hero">
+    <div>
+        <div class="hero-hi">Xin chào,</div>
+        <div class="hero-name">@User.Identity?.Name</div>
+        <div class="hero-sub">Chúc bạn một ngày làm việc hiệu quả!</div>
+    </div>
+    <svg class="hero-deco" viewBox="0 0 24 24"><use href="#i-clipboard" /></svg>
+</div>
 
 @if (TempData["ThongBao"] != null)
 {
-    <div class="alert alert-success">@TempData["ThongBao"]</div>
+    <div class="banner banner-ok">@TempData["ThongBao"]</div>
+}
+
+@if (TempData["Loi"] != null)
+{
+    <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
 @if (laPheDuyet)
 {
-    <h5 class="mt-3">Việc cần làm của tôi</h5>
-    <div class="row mb-3">
+    <div class="sec-head"><svg class="ico"><use href="#i-clipboard" /></svg>Việc cần làm của tôi</div>
+    <div class="row g-3 mb-4">
         <div class="col-md-6">
-            <a class="text-decoration-none" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
-                <div class="card text-center border-primary">
-                    <div class="card-body">
-                        <div class="display-6">@ViewBag.CanXuLy</div>
-                        <div class="text-muted">Đề nghị đang chờ tôi xử lý</div>
-                    </div>
-                </div>
+            <a class="stat" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
+                <span class="stat-ico sc-blue"><svg class="ico"><use href="#i-clipboard" /></svg></span>
+                <div><div class="stat-num">@ViewBag.CanXuLy</div><div class="stat-lbl">Đề nghị đang chờ tôi xử lý</div></div>
             </a>
         </div>
         <div class="col-md-6">
-            <a class="text-decoration-none" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
-                <div class="card text-center border-danger">
-                    <div class="card-body">
-                        <div class="display-6 text-danger">@ViewBag.QuaHanCuaToi</div>
-                        <div class="text-muted">Trong đó đã quá hạn</div>
-                    </div>
-                </div>
+            <a class="stat" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
+                <span class="stat-ico sc-red"><svg class="ico"><use href="#i-alert" /></svg></span>
+                <div><div class="stat-num text-danger">@ViewBag.QuaHanCuaToi</div><div class="stat-lbl">Trong đó đã quá hạn</div></div>
             </a>
         </div>
     </div>
@@ -47,49 +62,41 @@
 
 @if (laDeNghi)
 {
-    var cuaToi = (Dictionary<string, int>)ViewBag.CuaToi;
-    <h5 class="mt-3">Đề nghị của tôi</h5>
-    <div class="row mb-3">
-        @foreach (var t in cacTrangThai)
+    <div class="sec-head"><svg class="ico"><use href="#i-file" /></svg>Đề nghị của tôi</div>
+    <div class="row g-3 mb-3">
+        @foreach (var k in kieu)
         {
-            <div class="col-6 col-md-2">
-                <div class="card text-center">
-                    <div class="card-body p-2">
-                        <div class="fs-3">@(cuaToi.TryGetValue(t, out var d) ? d : 0)</div>
-                        <span class="badge @TrangThaiUi.Badge(t)">@t</span>
-                    </div>
-                </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <a class="stat stat-sm" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="cuatoi" asp-route-trangThai="@k.Ten">
+                    <span class="stat-ico @k.Mau"><svg class="ico"><use href="#@k.Icon" /></svg></span>
+                    <div><div class="stat-num">@(cuaToi.TryGetValue(k.Ten, out var d) ? d : 0)</div><div class="stat-lbl">@k.Ten</div></div>
+                </a>
             </div>
         }
     </div>
-    <a asp-controller="HoSoDeNghi" asp-action="Create" class="btn btn-primary mb-3">Tạo đề nghị mới</a>
+    <a asp-controller="HoSoDeNghi" asp-action="Create" class="btn btn-primary mb-4"><svg class="ico"><use href="#i-plus" /></svg>Tạo đề nghị mới</a>
 }
 
 @if (laPheDuyet || laQuanTri)
 {
-    <h5 class="mt-3">Tổng quan hệ thống</h5>
-    <div class="row mb-3">
+    <div class="sec-head"><svg class="ico"><use href="#i-chart" /></svg>Tổng quan hệ thống</div>
+    <div class="row g-3 mb-4">
         <div class="col-md-4">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="display-6">@ViewBag.TongHoSo</div><div class="text-muted">Tổng số đề nghị</div>
-                </div>
+            <div class="stat">
+                <span class="stat-ico sc-blue"><svg class="ico"><use href="#i-file" /></svg></span>
+                <div><div class="stat-num">@ViewBag.TongHoSo</div><div class="stat-lbl">Tổng số đề nghị</div></div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="display-6">@ViewBag.HeThongDangCho</div><div class="text-muted">Đang chờ duyệt</div>
-                </div>
+            <div class="stat">
+                <span class="stat-ico sc-amber"><svg class="ico"><use href="#i-clock" /></svg></span>
+                <div><div class="stat-num">@ViewBag.HeThongDangCho</div><div class="stat-lbl">Đang chờ duyệt</div></div>
             </div>
         </div>
         <div class="col-md-4">
-            <a class="text-decoration-none" asp-controller="GiamSat" asp-action="QuaHan">
-                <div class="card text-center border-danger">
-                    <div class="card-body">
-                        <div class="display-6 text-danger">@ViewBag.HeThongQuaHan</div><div class="text-muted">Đã quá hạn (xem chi tiết)</div>
-                    </div>
-                </div>
+            <a class="stat" asp-controller="GiamSat" asp-action="QuaHan">
+                <span class="stat-ico sc-red"><svg class="ico"><use href="#i-alert" /></svg></span>
+                <div><div class="stat-num text-danger">@ViewBag.HeThongQuaHan</div><div class="stat-lbl">Đã quá hạn (xem chi tiết)</div></div>
             </a>
         </div>
     </div>
@@ -97,17 +104,25 @@
 
 @if (laQuanTri)
 {
-    <div class="card border-warning mt-4">
-        <div class="card-header bg-warning-subtle">Dữ liệu demo (dành cho quản trị viên)</div>
+    <div class="sec-head"><svg class="ico"><use href="#i-shield" /></svg>Lối tắt quản trị</div>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><a class="stat stat-sm" asp-controller="NguoiDung" asp-action="Index"><span class="stat-ico sc-blue"><svg class="ico"><use href="#i-users" /></svg></span><div class="fw-semibold">Người dùng</div></a></div>
+        <div class="col-6 col-lg-3"><a class="stat stat-sm" asp-controller="PhongBan" asp-action="Index"><span class="stat-ico sc-teal"><svg class="ico"><use href="#i-building" /></svg></span><div class="fw-semibold">Phòng ban</div></a></div>
+        <div class="col-6 col-lg-3"><a class="stat stat-sm" asp-controller="LoaiDeNghi" asp-action="Index"><span class="stat-ico sc-amber"><svg class="ico"><use href="#i-tag" /></svg></span><div class="fw-semibold">Loại đề nghị</div></a></div>
+        <div class="col-6 col-lg-3"><a class="stat stat-sm" asp-controller="QuyTrinhPheDuyet" asp-action="Index"><span class="stat-ico sc-green"><svg class="ico"><use href="#i-flow" /></svg></span><div class="fw-semibold">Quy trình phê duyệt</div></a></div>
+    </div>
+
+    <div class="card border-warning">
+        <div class="card-header" style="background:#fff8e6">Dữ liệu demo (dành cho quản trị viên)</div>
         <div class="card-body">
             <p class="small text-muted mb-2">Chỉ dùng khi chuẩn bị demo. Thao tác sẽ xóa toàn bộ đề nghị hiện có.</p>
             <form asp-controller="Demo" asp-action="NapDuLieu" method="post" class="d-inline"
                   data-msg="Thao tác này sẽ XÓA toàn bộ đề nghị hiện có và nạp 16 đề nghị mẫu. Tiếp tục?">
-                <button type="submit" class="btn btn-warning">Nạp dữ liệu demo</button>
+                <button type="submit" class="btn btn-warning"><svg class="ico"><use href="#i-refresh" /></svg>Nạp dữ liệu demo</button>
             </form>
             <form asp-controller="Demo" asp-action="XoaDeNghi" method="post" class="d-inline"
                   data-msg="Xóa toàn bộ đề nghị? Không thể hoàn tác.">
-                <button type="submit" class="btn btn-outline-danger">Xóa toàn bộ đề nghị</button>
+                <button type="submit" class="btn btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa toàn bộ đề nghị</button>
             </form>
         </div>
     </div>

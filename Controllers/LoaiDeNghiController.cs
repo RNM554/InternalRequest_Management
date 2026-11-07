@@ -20,12 +20,19 @@ namespace InternalRequest_Management.Controllers
         {
             var ds = await _db.LoaiDeNghis.OrderBy(x => x.MaLoai).ToListAsync();
 
-            // Số đề nghị chưa xử lý xong theo từng loại (dùng để cảnh báo khi ngừng sử dụng)
+            // Số đề nghị chưa xử lý xong theo từng loại (cảnh báo khi ngừng sử dụng)
             ViewBag.ChuaXong = await _db.HoSoDeNghis
                 .Where(h => h.TrangThai == TrangThaiHoSo.ChoDuyet || h.TrangThai == TrangThaiHoSo.ChoChinhSua)
                 .GroupBy(h => h.MaLoai)
                 .Select(g => new { MaLoai = g.Key, Dem = g.Count() })
                 .ToDictionaryAsync(x => x.MaLoai, x => x.Dem);
+
+            // Loại đã có hồ sơ thì không xóa được
+            ViewBag.CoHoSo = (await _db.HoSoDeNghis.Select(h => h.MaLoai).Distinct().ToListAsync()).ToHashSet();
+            ViewBag.SoQuyTrinh = await _db.QuyTrinhPheDuyets
+                .GroupBy(q => q.MaLoai)
+                .Select(g => new { g.Key, Dem = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Dem);
 
             return View(ds);
         }
@@ -95,6 +102,29 @@ namespace InternalRequest_Management.Controllers
             await _db.SaveChangesAsync();
 
             TempData["ThongBao"] = x.TrangThaiSuDung ? "Đã bật lại loại đề nghị." : "Đã ngừng sử dụng loại đề nghị.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Xóa loại đề nghị (kèm các quy trình của loại đó). Chỉ xóa được khi chưa có hồ sơ.
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Xoa(int id)
+        {
+            var x = await _db.LoaiDeNghis.FindAsync(id);
+            if (x == null) return NotFound();
+
+            if (await _db.HoSoDeNghis.AnyAsync(h => h.MaLoai == id))
+            {
+                TempData["Loi"] = "Không thể xóa loại đề nghị đã có hồ sơ. Bạn có thể ngừng sử dụng thay vì xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var qts = await _db.QuyTrinhPheDuyets.Include(q => q.BuocQuyTrinhs).Where(q => q.MaLoai == id).ToListAsync();
+            foreach (var q in qts) _db.BuocQuyTrinhs.RemoveRange(q.BuocQuyTrinhs);
+            _db.QuyTrinhPheDuyets.RemoveRange(qts);
+            _db.LoaiDeNghis.Remove(x);
+            await _db.SaveChangesAsync();
+
+            TempData["ThongBao"] = "Đã xóa loại đề nghị.";
             return RedirectToAction(nameof(Index));
         }
 

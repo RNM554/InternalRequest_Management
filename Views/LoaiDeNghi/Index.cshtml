@@ -2,37 +2,49 @@
 @{
     ViewData["Title"] = "Quản lý loại đề nghị";
     var chuaXong = (Dictionary<int, int>)ViewBag.ChuaXong;
+    var coHoSo = (HashSet<int>)ViewBag.CoHoSo;
+    var soQt = (Dictionary<int, int>)ViewBag.SoQuyTrinh;
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Quản lý loại đề nghị</h3>
-    <a asp-action="Create" class="btn btn-primary">Thêm mới</a>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-tag" /></svg></span>
+    <div>
+        <h3>Quản lý loại đề nghị</h3>
+        <div class="ph-sub">Các loại đề nghị mà người dùng có thể tạo</div>
+    </div>
+    <div class="ph-actions"><a asp-action="Create" class="btn btn-primary"><svg class="ico"><use href="#i-plus" /></svg>Thêm mới</a></div>
 </div>
 
 @if (TempData["ThongBao"] != null)
 {
-    <div class="alert alert-success">@TempData["ThongBao"]</div>
+    <div class="banner banner-ok">@TempData["ThongBao"]</div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
 <table class="table table-bordered align-middle">
-    <thead class="table-light">
+    <thead>
         <tr>
             <th>Tên loại</th>
             <th>Mã kỹ thuật</th>
             <th>Trạng thái</th>
-            <th style="width:230px"></th>
+            <th style="width:330px"></th>
         </tr>
     </thead>
     <tbody>
         @foreach (var x in Model)
         {
             var dem = chuaXong.TryGetValue(x.MaLoai, out var d) ? d : 0;
+            int nQt = soQt.TryGetValue(x.MaLoai, out var q) ? q : 0;
             var msg = x.TrangThaiSuDung
             ? (dem > 0
             ? $"Loại này đang có {dem} đề nghị chưa xử lý xong. Nếu ngừng sử dụng, các đề nghị đã tạo không bị ảnh hưởng nhưng không thể tạo đề nghị mới thuộc loại này. Tiếp tục?"
             : "Ngừng sử dụng loại đề nghị này?")
             : "Bật lại loại đề nghị này?";
-            <tr>
-                <td>@x.TenLoai</td>
+            var msgXoa = $"Xóa vĩnh viễn loại đề nghị \"{x.TenLoai}\"" + (nQt > 0 ? $" cùng {nQt} quy trình phê duyệt của loại này" : "") + "? Không thể hoàn tác.";
+            <tr class="@(x.TrangThaiSuDung ? "" : "table-secondary")">
+                <td class="fw-semibold">@x.TenLoai</td>
                 <td>@x.MaKyThuat</td>
                 <td>
                     @if (x.TrangThaiSuDung)
@@ -46,12 +58,18 @@
                     }
                 </td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@x.MaLoai" class="btn btn-sm btn-outline-primary">Sửa</a>
+                    <a asp-action="Edit" asp-route-id="@x.MaLoai" class="btn btn-sm btn-outline-primary"><svg class="ico"><use href="#i-edit" /></svg>Sửa</a>
                     <form asp-action="DoiTrangThai" asp-route-id="@x.MaLoai" method="post" class="d-inline" data-msg="@msg">
-                        <button type="submit" class="btn btn-sm @(x.TrangThaiSuDung ? "btn-outline-danger" : "btn-outline-success")">
-                            @(x.TrangThaiSuDung ? "Ngừng sử dụng" : "Bật lại")
+                        <button type="submit" class="btn btn-sm @(x.TrangThaiSuDung ? "btn-outline-warning" : "btn-outline-success")">
+                            <svg class="ico"><use href="#@(x.TrangThaiSuDung ? "i-ban" : "i-refresh")" /></svg>@(x.TrangThaiSuDung ? "Ngừng sử dụng" : "Bật lại")
                         </button>
                     </form>
+                    @if (!coHoSo.Contains(x.MaLoai))
+                    {
+                        <form asp-action="Xoa" asp-route-id="@x.MaLoai" method="post" class="d-inline" data-msg="@msgXoa">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa</button>
+                        </form>
+                    }
                 </td>
             </tr>
         }

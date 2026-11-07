@@ -13,11 +13,12 @@
     int maToi = 0;
     int canXuLy = 0;
     string hoTen = User.Identity?.Name ?? "";
-    string vaiTroText = string.Join(", ", User.Claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value));
+    string email = "";
 
     if (dangNhap)
     {
         int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out maToi);
+        email = await Db.NguoiDungs.Where(u => u.MaNguoiDung == maToi).Select(u => u.Email).FirstOrDefaultAsync() ?? "";
         if (laPheDuyet)
         {
             canXuLy = await Db.BuocXuLyHoSos.CountAsync(b => b.MaNguoiDung == maToi
@@ -26,6 +27,10 @@
     }
     string On(bool b) => b ? "active" : "";
     bool trangDS = ctl == "HoSoDeNghi" && act == "Index";
+    bool gDeNghi = ctl == "HoSoDeNghi";
+    bool gGiamSat = ctl == "GiamSat" || ctl == "ThongKe";
+    bool gQuanTri = ctl == "NguoiDung" || ctl == "PhongBan" || ctl == "ChucDanh" || ctl == "LoaiDeNghi" || ctl == "QuyTrinhPheDuyet";
+    bool gCaNhan = ctl == "TaiKhoan";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -37,6 +42,8 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    <partial name="_Icons" />
+
     <header class="topbar">
         @if (dangNhap)
         {
@@ -47,13 +54,14 @@
         @if (dangNhap)
         {
             <form method="get" asp-controller="HoSoDeNghi" asp-action="Index" class="quick-search">
+                <svg class="ico"><use href="#i-search" /></svg>
                 <input type="text" name="tuKhoa" placeholder="Tìm nhanh đề nghị..." />
             </form>
 
             <div class="topbar-right">
                 <div class="dropdown" id="bellWrap" data-uid="@maToi" data-url="@Url.Action("Lay", "ThongBao")">
                     <button type="button" class="bell bell-btn" id="bellBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>
                         <span class="bell-badge d-none" id="bellBadge"></span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notif-panel">
@@ -65,20 +73,22 @@
                         }
                     </div>
                 </div>
+
                 <div class="dropdown">
                     <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="avatar @UiHelper.AvatarClass(maToi)">@UiHelper.Initials(hoTen)</span>
                         <span class="d-none d-md-block">
                             <span class="u-name">@hoTen</span>
-                            <span class="u-role">@vaiTroText</span>
+                            <span class="u-role">@(string.IsNullOrWhiteSpace(email) ? "Chưa có email" : email)</span>
                         </span>
+                        <svg class="ico ico-sm d-none d-md-block"><use href="#i-chev" /></svg>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" asp-controller="TaiKhoan" asp-action="Index">Tài khoản của tôi</a></li>
+                        <li><a class="dropdown-item" asp-controller="TaiKhoan" asp-action="Index"><svg class="ico"><use href="#i-account" /></svg>Tài khoản của tôi</a></li>
                         <li><hr class="dropdown-divider" /></li>
                         <li>
                             <form asp-controller="Account" asp-action="Logout" method="post">
-                                <button type="submit" class="dropdown-item">Đăng xuất</button>
+                                <button type="submit" class="dropdown-item"><svg class="ico"><use href="#i-logout" /></svg>Đăng xuất</button>
                             </form>
                         </li>
                     </ul>
@@ -92,50 +102,74 @@
         <nav class="sidebar" id="sidebar">
             @if (laDeNghi)
             {
-                <a class="btn-create" asp-controller="HoSoDeNghi" asp-action="Create">+ TẠO ĐỀ NGHỊ MỚI</a>
+                <a class="btn-create" asp-controller="HoSoDeNghi" asp-action="Create"><svg class="ico"><use href="#i-plus" /></svg>TẠO ĐỀ NGHỊ MỚI</a>
             }
 
-            <a class="side-link @On(ctl == "Home")" asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <a class="side-home @On(ctl == "Home")" asp-controller="Home" asp-action="Index"><svg class="ico"><use href="#i-home" /></svg>Trang chủ</a>
 
-            <div class="side-title">Đề nghị</div>
-            @if (laDeNghi || laPheDuyet)
-            {
-                <a class="side-link @On(trangDS && muc != "canxuly" && muc != "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="cuatoi">Đề nghị của tôi</a>
-            }
-            @if (laPheDuyet)
-            {
-                <a class="side-link @On(trangDS && muc == "canxuly")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
-                    <span>Cần tôi xử lý</span>
-                    @if (canXuLy > 0)
+            <div class="side-group">
+                <button type="button" class="side-head" data-bs-toggle="collapse" data-bs-target="#g-denghi" aria-expanded="true">
+                    <svg class="ico ico-lg"><use href="#i-file" /></svg><span>Đề nghị</span><svg class="ico chev"><use href="#i-chev" /></svg>
+                </button>
+                <div class="collapse show side-body" id="g-denghi" data-active="@(gDeNghi ? "1" : "0")">
+                    @if (laDeNghi || laPheDuyet)
                     {
-                        <span class="side-badge">@canXuLy</span>
+                        <a class="side-link @On(trangDS && muc != "canxuly" && muc != "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="cuatoi"><svg class="ico"><use href="#i-user" /></svg>Đề nghị của tôi</a>
                     }
-                </a>
-            }
-            @if (laQuanTri)
-            {
-                <a class="side-link @On(trangDS && muc == "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="tatca">Tất cả đề nghị</a>
-            }
+                    @if (laPheDuyet)
+                    {
+                        <a class="side-link @On(trangDS && muc == "canxuly")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="canxuly">
+                            <svg class="ico"><use href="#i-clipboard" /></svg><span>Cần tôi xử lý</span>
+                            @if (canXuLy > 0)
+                            {
+                                <span class="side-badge">@canXuLy</span>
+                            }
+                        </a>
+                    }
+                    @if (laQuanTri)
+                    {
+                        <a class="side-link @On(trangDS && muc == "tatca")" asp-controller="HoSoDeNghi" asp-action="Index" asp-route-muc="tatca"><svg class="ico"><use href="#i-file" /></svg>Tất cả đề nghị</a>
+                    }
+                </div>
+            </div>
 
             @if (laPheDuyet || laQuanTri)
             {
-                <div class="side-title">Giám sát</div>
-                <a class="side-link @On(ctl == "GiamSat")" asp-controller="GiamSat" asp-action="QuaHan">Hồ sơ quá hạn</a>
-                <a class="side-link @On(ctl == "ThongKe")" asp-controller="ThongKe" asp-action="Index">Báo cáo và thống kê</a>
+                <div class="side-group">
+                    <button type="button" class="side-head" data-bs-toggle="collapse" data-bs-target="#g-giamsat" aria-expanded="true">
+                        <svg class="ico ico-lg"><use href="#i-eye" /></svg><span>Giám sát</span><svg class="ico chev"><use href="#i-chev" /></svg>
+                    </button>
+                    <div class="collapse show side-body" id="g-giamsat" data-active="@(gGiamSat ? "1" : "0")">
+                        <a class="side-link @On(ctl == "GiamSat")" asp-controller="GiamSat" asp-action="QuaHan"><svg class="ico"><use href="#i-clock" /></svg>Hồ sơ quá hạn</a>
+                        <a class="side-link @On(ctl == "ThongKe")" asp-controller="ThongKe" asp-action="Index"><svg class="ico"><use href="#i-chart" /></svg>Báo cáo và thống kê</a>
+                    </div>
+                </div>
             }
 
             @if (laQuanTri)
             {
-                <div class="side-title">Quản trị</div>
-                <a class="side-link @On(ctl == "NguoiDung")" asp-controller="NguoiDung" asp-action="Index">Người dùng và phân quyền</a>
-                <a class="side-link @On(ctl == "PhongBan")" asp-controller="PhongBan" asp-action="Index">Phòng ban</a>
-                <a class="side-link @On(ctl == "ChucDanh")" asp-controller="ChucDanh" asp-action="Index">Chức danh</a>
-                <a class="side-link @On(ctl == "LoaiDeNghi")" asp-controller="LoaiDeNghi" asp-action="Index">Loại đề nghị</a>
-                <a class="side-link @On(ctl == "QuyTrinhPheDuyet")" asp-controller="QuyTrinhPheDuyet" asp-action="Index">Quy trình phê duyệt</a>
+                <div class="side-group">
+                    <button type="button" class="side-head" data-bs-toggle="collapse" data-bs-target="#g-quantri" aria-expanded="true">
+                        <svg class="ico ico-lg"><use href="#i-shield" /></svg><span>Quản trị</span><svg class="ico chev"><use href="#i-chev" /></svg>
+                    </button>
+                    <div class="collapse show side-body" id="g-quantri" data-active="@(gQuanTri ? "1" : "0")">
+                        <a class="side-link @On(ctl == "NguoiDung")" asp-controller="NguoiDung" asp-action="Index"><svg class="ico"><use href="#i-users" /></svg>Người dùng và phân quyền</a>
+                        <a class="side-link @On(ctl == "PhongBan")" asp-controller="PhongBan" asp-action="Index"><svg class="ico"><use href="#i-building" /></svg>Phòng ban</a>
+                        <a class="side-link @On(ctl == "ChucDanh")" asp-controller="ChucDanh" asp-action="Index"><svg class="ico"><use href="#i-briefcase" /></svg>Chức danh</a>
+                        <a class="side-link @On(ctl == "LoaiDeNghi")" asp-controller="LoaiDeNghi" asp-action="Index"><svg class="ico"><use href="#i-tag" /></svg>Loại đề nghị</a>
+                        <a class="side-link @On(ctl == "QuyTrinhPheDuyet")" asp-controller="QuyTrinhPheDuyet" asp-action="Index"><svg class="ico"><use href="#i-flow" /></svg>Quy trình phê duyệt</a>
+                    </div>
+                </div>
             }
 
-            <div class="side-title">Cá nhân</div>
-            <a class="side-link @On(ctl == "TaiKhoan")" asp-controller="TaiKhoan" asp-action="Index">Tài khoản của tôi</a>
+            <div class="side-group">
+                <button type="button" class="side-head" data-bs-toggle="collapse" data-bs-target="#g-canhan" aria-expanded="true">
+                    <svg class="ico ico-lg"><use href="#i-account" /></svg><span>Cá nhân</span><svg class="ico chev"><use href="#i-chev" /></svg>
+                </button>
+                <div class="collapse show side-body" id="g-canhan" data-active="@(gCaNhan ? "1" : "0")">
+                    <a class="side-link @On(ctl == "TaiKhoan")" asp-controller="TaiKhoan" asp-action="Index"><svg class="ico"><use href="#i-user" /></svg>Tài khoản của tôi</a>
+                </div>
+            </div>
         </nav>
     }
 
@@ -166,10 +200,24 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         (function () {
+            // Mở/đóng thanh bên trên màn hình nhỏ
             const tg = document.getElementById('sbToggle');
             const sb = document.getElementById('sidebar');
             if (tg && sb) tg.addEventListener('click', () => sb.classList.toggle('show'));
 
+            // Nhớ trạng thái đóng/mở của từng nhóm menu; nhóm chứa trang đang xem luôn mở
+            document.querySelectorAll('.side-body').forEach(el => {
+                const k = 'sb_' + el.id;
+                const btn = document.querySelector('[data-bs-target="#' + el.id + '"]');
+                if (localStorage.getItem(k) === '0' && el.dataset.active !== '1') {
+                    el.classList.remove('show');
+                    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.add('collapsed'); }
+                }
+                el.addEventListener('shown.bs.collapse', () => localStorage.setItem(k, '1'));
+                el.addEventListener('hidden.bs.collapse', () => localStorage.setItem(k, '0'));
+            });
+
+            // Hộp xác nhận
             const el = document.getElementById('confirmModal');
             const modal = new bootstrap.Modal(el);
             let dangCho = null;
@@ -258,7 +306,6 @@
                 } catch (e) { }
             }
 
-            // Mở chuông: tải mới, hiện danh sách (mục mới được tô xanh), rồi đánh dấu đã xem
             wrap.addEventListener('show.bs.dropdown', async () => {
                 const mocCu = layMoc();
                 await tai();

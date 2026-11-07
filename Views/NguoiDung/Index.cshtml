@@ -1,22 +1,28 @@
 ﻿@model List<InternalRequest_Management.Models.NguoiDung>
+@using InternalRequest_Management.Models
 @{
     ViewData["Title"] = "Người dùng và phân quyền";
     var buocGan = (Dictionary<int, int>)ViewBag.BuocDuocGan;
     var hoSoCho = (Dictionary<int, int>)ViewBag.HoSoDangCho;
+    var coLienQuan = (HashSet<int>)ViewBag.CoLienQuan;
     int maToi = ViewBag.MaToi;
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Người dùng và phân quyền</h3>
-    <a asp-action="Create" class="btn btn-primary">Thêm mới</a>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-users" /></svg></span>
+    <div>
+        <h3>Người dùng và phân quyền</h3>
+        <div class="ph-sub">Quản lý tài khoản, vai trò và trạng thái truy cập</div>
+    </div>
+    <div class="ph-actions"><a asp-action="Create" class="btn btn-primary"><svg class="ico"><use href="#i-plus" /></svg>Thêm mới</a></div>
 </div>
 
 @if (TempData["ThongBao"] != null)
 {
-    <div class="alert alert-success">@TempData["ThongBao"]</div>
+    <div class="banner banner-ok">@TempData["ThongBao"]</div>
 }
 @if (TempData["Loi"] != null)
 {
-    <div class="alert alert-danger">@TempData["Loi"]</div>
+    <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
 <form method="get" class="row g-2 mb-3">
@@ -24,13 +30,13 @@
         <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên đăng nhập, họ tên, email" />
     </div>
     <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Tìm</button>
+        <button type="submit" class="btn btn-primary"><svg class="ico"><use href="#i-search" /></svg>Tìm</button>
         <a asp-action="Index" class="btn btn-link">Xóa lọc</a>
     </div>
 </form>
 
 <table class="table table-bordered align-middle">
-    <thead class="table-light">
+    <thead>
         <tr>
             <th>Tên đăng nhập</th>
             <th>Họ tên</th>
@@ -38,7 +44,7 @@
             <th>Chức danh</th>
             <th>Vai trò</th>
             <th>Trạng thái</th>
-            <th style="width:190px"></th>
+            <th style="width:270px"></th>
         </tr>
     </thead>
     <tbody>
@@ -51,9 +57,15 @@
             ? $"Cảnh báo: tài khoản này đang được gán xử lý {soBuoc} bước trong quy trình đang áp dụng và đang có {soHoSo} đề nghị chờ xử lý. Bạn nên gán lại người xử lý cho các bước và đề nghị đó trước khi khóa. Vẫn khóa tài khoản?"
             : "Khóa tài khoản này?")
             : "Mở khóa tài khoản này?";
+            string msgXoa = $"Xóa vĩnh viễn tài khoản \"{u.TenDangNhap}\" ({u.HoTen})? Không thể hoàn tác.";
             <tr class="@(u.TrangThai ? "" : "table-secondary")">
                 <td>@u.TenDangNhap</td>
-                <td>@u.HoTen<div class="small text-muted">@u.Email</div></td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="avatar avatar-sm @UiHelper.AvatarClass(u.MaNguoiDung)">@UiHelper.Initials(u.HoTen)</span>
+                        <div>@u.HoTen<div class="small text-muted">@u.Email</div></div>
+                    </div>
+                </td>
                 <td>@u.PhongBan?.TenPhongBan</td>
                 <td>@u.ChucDanh?.TenChucDanh</td>
                 <td>
@@ -74,14 +86,20 @@
                     }
                 </td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@u.MaNguoiDung" class="btn btn-sm btn-outline-primary">Sửa</a>
+                    <a asp-action="Edit" asp-route-id="@u.MaNguoiDung" class="btn btn-sm btn-outline-primary"><svg class="ico"><use href="#i-edit" /></svg>Sửa</a>
                     @if (u.MaNguoiDung != maToi)
                     {
                         <form asp-action="DoiTrangThai" asp-route-id="@u.MaNguoiDung" method="post" class="d-inline" data-msg="@msg">
-                            <button type="submit" class="btn btn-sm @(u.TrangThai ? "btn-outline-danger" : "btn-outline-success")">
-                                @(u.TrangThai ? "Khóa" : "Mở khóa")
+                            <button type="submit" class="btn btn-sm @(u.TrangThai ? "btn-outline-warning" : "btn-outline-success")">
+                                <svg class="ico"><use href="#@(u.TrangThai ? "i-ban" : "i-refresh")" /></svg>@(u.TrangThai ? "Khóa" : "Mở khóa")
                             </button>
                         </form>
+                        @if (!coLienQuan.Contains(u.MaNguoiDung))
+                        {
+                            <form asp-action="Xoa" asp-route-id="@u.MaNguoiDung" method="post" class="d-inline" data-msg="@msgXoa">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa</button>
+                            </form>
+                        }
                     }
                 </td>
             </tr>

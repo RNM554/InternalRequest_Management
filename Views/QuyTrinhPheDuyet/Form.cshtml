@@ -33,7 +33,7 @@
             else
             {
                 <input type="hidden" asp-for="MaLoai" />
-                <input class="form-control" value="@Model.TenLoai (phiên bản hiện tại: v@Model.PhienBan)" disabled />
+                <input class="form-control" value="@Model.TenLoai (phiên bản hiện tại: v@(Model.PhienBan))" disabled />
             }
         </div>
         <div class="col-md-7">

@@ -32,6 +32,11 @@ namespace InternalRequest_Management.Controllers
                 .Select(g => new { MaQT = g.Key, Dem = g.Count() })
                 .ToDictionaryAsync(x => x.MaQT, x => x.Dem);
 
+            // Quy trình đã có hồ sơ dùng thì không xóa được
+            ViewBag.QuyTrinhDaDung = (await _db.HoSoDeNghis
+                .Where(h => h.MaQuyTrinh != null)
+                .Select(h => h.MaQuyTrinh!.Value).Distinct().ToListAsync()).ToHashSet();
+
             return View(ds);
         }
 
@@ -161,6 +166,32 @@ namespace InternalRequest_Management.Controllers
                 TempData["ThongBao"] = "Đã bật lại quy trình (các quy trình khác của loại này đã ngừng áp dụng).";
             }
             await _db.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Xóa quy trình. Chỉ xóa được khi chưa có hồ sơ nào dùng.
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Xoa(int id)
+        {
+            var qt = await _db.QuyTrinhPheDuyets.Include(q => q.BuocQuyTrinhs)
+                .FirstOrDefaultAsync(q => q.MaQuyTrinh == id);
+            if (qt == null) return NotFound();
+
+            var cacBuoc = qt.BuocQuyTrinhs.Select(b => b.MaBuoc).ToList();
+            bool daDung = await _db.HoSoDeNghis.AnyAsync(h => h.MaQuyTrinh == id)
+                || await _db.BuocXuLyHoSos.AnyAsync(b => cacBuoc.Contains(b.MaBuoc))
+                || await _db.HoSoDeNghis.AnyAsync(h => h.MaBuoc != null && cacBuoc.Contains(h.MaBuoc.Value));
+            if (daDung)
+            {
+                TempData["Loi"] = "Không thể xóa quy trình đã có hồ sơ sử dụng. Bạn có thể ngừng sử dụng thay vì xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            _db.BuocQuyTrinhs.RemoveRange(qt.BuocQuyTrinhs);
+            _db.QuyTrinhPheDuyets.Remove(qt);
+            await _db.SaveChangesAsync();
+
+            TempData["ThongBao"] = "Đã xóa quy trình.";
             return RedirectToAction(nameof(Index));
         }
 

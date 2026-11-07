@@ -2,26 +2,34 @@
 @{
     ViewData["Title"] = "Quản lý quy trình phê duyệt";
     var dangChay = (Dictionary<int, int>)ViewBag.DangChay;
+    var daDung = (HashSet<int>)ViewBag.QuyTrinhDaDung;
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Quản lý quy trình phê duyệt</h3>
-    <a asp-action="Create" class="btn btn-primary">Thêm mới</a>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-flow" /></svg></span>
+    <div>
+        <h3>Quản lý quy trình phê duyệt</h3>
+        <div class="ph-sub">Các bước duyệt, người xử lý và hạn xử lý theo từng loại đề nghị</div>
+    </div>
+    <div class="ph-actions"><a asp-action="Create" class="btn btn-primary"><svg class="ico"><use href="#i-plus" /></svg>Thêm mới</a></div>
 </div>
 
 @if (TempData["ThongBao"] != null)
 {
-    <div class="alert alert-success">@TempData["ThongBao"]</div>
+    <div class="banner banner-ok">@TempData["ThongBao"]</div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
 <table class="table table-bordered align-middle">
-    <thead class="table-light">
+    <thead>
         <tr>
             <th>Loại đề nghị</th>
             <th>Tên quy trình</th>
-            <th>Phiên bản</th>
             <th>Các bước</th>
             <th>Trạng thái</th>
-            <th style="width:230px"></th>
+            <th style="width:330px"></th>
         </tr>
     </thead>
     <tbody>
@@ -33,10 +41,16 @@
             ? $"Quy trình này đang áp dụng cho {dem} đề nghị chưa hoàn thành. Việc ngừng sử dụng chỉ áp dụng cho đề nghị tạo mới, các đề nghị đang xử lý vẫn tiếp tục theo quy trình hiện tại. Tiếp tục?"
             : "Ngừng áp dụng quy trình này?")
             : "Bật lại quy trình này? (Các quy trình khác của cùng loại sẽ ngừng áp dụng)";
-            <tr>
+            var msgXoa = $"Xóa vĩnh viễn quy trình \"{q.TenQuyTrinh}\"? Không thể hoàn tác.";
+            <tr class="@(q.TrangThaiApDung ? "" : "table-secondary")">
                 <td>@q.LoaiDeNghi?.TenLoai</td>
-                <td>@q.TenQuyTrinh</td>
-                <td>v@q.PhienBan</td>
+                <td>
+                    <span class="fw-semibold">@q.TenQuyTrinh</span>
+                    @if (q.PhienBan > 1)
+                    {
+                        <span class="vtag">@("v" + q.PhienBan)</span>
+                    }
+                </td>
                 <td>
                     <ol class="mb-0 ps-3 small">
                         @foreach (var b in q.BuocQuyTrinhs.OrderBy(b => b.ThuTuBuoc))
@@ -57,12 +71,18 @@
                     }
                 </td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@q.MaQuyTrinh" class="btn btn-sm btn-outline-primary">Sửa</a>
+                    <a asp-action="Edit" asp-route-id="@q.MaQuyTrinh" class="btn btn-sm btn-outline-primary"><svg class="ico"><use href="#i-edit" /></svg>Sửa</a>
                     <form asp-action="DoiTrangThai" asp-route-id="@q.MaQuyTrinh" method="post" class="d-inline" data-msg="@msg">
-                        <button type="submit" class="btn btn-sm @(q.TrangThaiApDung ? "btn-outline-danger" : "btn-outline-success")">
-                            @(q.TrangThaiApDung ? "Ngừng sử dụng" : "Bật lại")
+                        <button type="submit" class="btn btn-sm @(q.TrangThaiApDung ? "btn-outline-warning" : "btn-outline-success")">
+                            <svg class="ico"><use href="#@(q.TrangThaiApDung ? "i-ban" : "i-refresh")" /></svg>@(q.TrangThaiApDung ? "Ngừng sử dụng" : "Bật lại")
                         </button>
                     </form>
+                    @if (!daDung.Contains(q.MaQuyTrinh))
+                    {
+                        <form asp-action="Xoa" asp-route-id="@q.MaQuyTrinh" method="post" class="d-inline" data-msg="@msgXoa">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa</button>
+                        </form>
+                    }
                 </td>
             </tr>
         }

@@ -87,7 +87,7 @@ else
     {
         <div class="alert alert-danger">
             <strong>Bước gây chậm trễ nhất:</strong>
-            @cham.TenBuoc (@cham.TenLoai, quy trình v@cham.PhienBan)
+            @cham.TenBuoc (@cham.TenLoai, quy trình v@(cham.PhienBan))
             - trung bình <strong>@cham.TbGio.ToString("0.0") giờ</strong>/lượt, @cham.SoQuaHan/@cham.SoLuot lượt quá hạn.
             @if (cham.MauNho)
             {
@@ -133,7 +133,7 @@ else
                                     <span class="badge bg-warning text-dark">Mẫu nhỏ</span>
                                 }
                             </td>
-                            <td><div>@b.TenLoai</div><div class="small text-muted">@b.TenQuyTrinh (v@b.PhienBan)</div></td>
+                            <td><div>@b.TenLoai</div><div class="small text-muted">@b.TenQuyTrinh (v@(b.PhienBan))</div></td>
                             <td class="text-center">@b.SoLuot</td>
                             <td>
                                 <div class="progress" style="height:22px">

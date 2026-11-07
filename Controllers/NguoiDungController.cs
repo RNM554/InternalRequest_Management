@@ -54,6 +54,14 @@ namespace InternalRequest_Management.Controllers
                 .Select(g => new { g.Key, Dem = g.Count() })
                 .ToDictionaryAsync(x => x.Key, x => x.Dem);
 
+            // Người dùng đã có dữ liệu liên quan thì không xóa được (chỉ khóa)
+            var coLienQuan = new HashSet<int>();
+            coLienQuan.UnionWith(await _db.HoSoDeNghis.Select(x => x.MaNguoiDung).Distinct().ToListAsync());
+            coLienQuan.UnionWith(await _db.BuocXuLyHoSos.Select(x => x.MaNguoiDung).Distinct().ToListAsync());
+            coLienQuan.UnionWith(await _db.LichSuXuLys.Select(x => x.MaNguoiDung).Distinct().ToListAsync());
+            coLienQuan.UnionWith(await _db.BuocQuyTrinhs.Select(x => x.MaNguoiDung).Distinct().ToListAsync());
+            ViewBag.CoLienQuan = coLienQuan;
+
             ViewBag.TuKhoa = tuKhoa;
             ViewBag.MaToi = Me;
             return View(ds);
@@ -180,6 +188,50 @@ namespace InternalRequest_Management.Controllers
             u.TrangThai = !u.TrangThai;
             await _db.SaveChangesAsync();
             TempData["ThongBao"] = u.TrangThai ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // ===================== XÓA =====================
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Xoa(int id)
+        {
+            var u = await _db.NguoiDungs.Include(x => x.NguoiDungVaiTros).ThenInclude(x => x.VaiTro)
+                .FirstOrDefaultAsync(x => x.MaNguoiDung == id);
+            if (u == null) return NotFound();
+
+            if (u.MaNguoiDung == Me)
+            {
+                TempData["Loi"] = "Bạn không thể tự xóa tài khoản của chính mình.";
+                return RedirectToAction(nameof(Index));
+            }
+            bool laAdmin = u.NguoiDungVaiTros.Any(x => x.VaiTro!.TenVaiTro == TenVaiTro.QuanTriVien);
+            if (laAdmin && await SoAdminKhac(id) == 0)
+            {
+                TempData["Loi"] = "Phải còn ít nhất một quản trị viên đang hoạt động.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            bool coLienQuan =
+                await _db.HoSoDeNghis.AnyAsync(x => x.MaNguoiDung == id)
+                || await _db.BuocXuLyHoSos.AnyAsync(x => x.MaNguoiDung == id)
+                || await _db.LichSuXuLys.AnyAsync(x => x.MaNguoiDung == id)
+                || await _db.BuocQuyTrinhs.AnyAsync(x => x.MaNguoiDung == id);
+            if (coLienQuan)
+            {
+                TempData["Loi"] = "Người dùng này đã có dữ liệu liên quan (đề nghị, lịch sử xử lý hoặc được gán xử lý bước) nên không thể xóa. Bạn có thể khóa tài khoản thay vì xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Gỡ người này khỏi vai trò người quản lý của cấp dưới
+            var capDuoi = await _db.NguoiDungs.Where(x => x.MaNguoiQuanLy == id).ToListAsync();
+            foreach (var c in capDuoi) c.MaNguoiQuanLy = null;
+            await _db.SaveChangesAsync();
+
+            _db.NguoiDungVaiTros.RemoveRange(u.NguoiDungVaiTros);
+            _db.NguoiDungs.Remove(u);
+            await _db.SaveChangesAsync();
+
+            TempData["ThongBao"] = "Đã xóa người dùng.";
             return RedirectToAction(nameof(Index));
         }
 
