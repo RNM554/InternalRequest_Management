@@ -112,18 +112,5 @@
         <div class="col-6 col-lg-3"><a class="stat stat-sm" asp-controller="QuyTrinhPheDuyet" asp-action="Index"><span class="stat-ico sc-green"><svg class="ico"><use href="#i-flow" /></svg></span><div class="fw-semibold">Quy trình phê duyệt</div></a></div>
     </div>
 
-    <div class="card border-warning">
-        <div class="card-header" style="background:#fff8e6">Dữ liệu demo (dành cho quản trị viên)</div>
-        <div class="card-body">
-            <p class="small text-muted mb-2">Chỉ dùng khi chuẩn bị demo. Thao tác sẽ xóa toàn bộ đề nghị hiện có.</p>
-            <form asp-controller="Demo" asp-action="NapDuLieu" method="post" class="d-inline"
-                  data-msg="Thao tác này sẽ XÓA toàn bộ đề nghị hiện có và nạp 16 đề nghị mẫu. Tiếp tục?">
-                <button type="submit" class="btn btn-warning"><svg class="ico"><use href="#i-refresh" /></svg>Nạp dữ liệu demo</button>
-            </form>
-            <form asp-controller="Demo" asp-action="XoaDeNghi" method="post" class="d-inline"
-                  data-msg="Xóa toàn bộ đề nghị? Không thể hoàn tác.">
-                <button type="submit" class="btn btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa toàn bộ đề nghị</button>
-            </form>
-        </div>
-    </div>
+    
 }
