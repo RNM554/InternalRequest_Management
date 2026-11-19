@@ -1,6 +1,7 @@
 ﻿@model InternalRequest_Management.Models.ThongKeVm
 @using InternalRequest_Management.Models
 @using System.Globalization
+@using System.Text.Json
 @{
     ViewData["Title"] = "Thống kê";
     var loaiList = (List<LoaiDeNghi>)ViewBag.LoaiList;
@@ -9,17 +10,43 @@
     if (maxTb <= 0) maxTb = 1;
     string[] cacTrangThai = { TrangThaiHoSo.Nhap, TrangThaiHoSo.ChoDuyet, TrangThaiHoSo.ChoChinhSua,
                               TrangThaiHoSo.DaDuyet, TrangThaiHoSo.DaTuChoi, TrangThaiHoSo.DaHuy };
+    var mauTt = new Dictionary<string, string>
+    {
+        [TrangThaiHoSo.Nhap] = "#8a95a1",
+        [TrangThaiHoSo.ChoDuyet] = "#f0ad4e",
+        [TrangThaiHoSo.ChoChinhSua] = "#1fa38b",
+        [TrangThaiHoSo.DaDuyet] = "#5ea817",
+        [TrangThaiHoSo.DaTuChoi] = "#d9453c",
+        [TrangThaiHoSo.DaHuy] = "#4a5560"
+    };
+
+    // Dữ liệu cho 4 biểu đồ
+    var cBuoc = Model.Buocs.Take(8).Select(x => new { ten = x.TenBuoc, phu = x.TenLoai, v = Math.Round(x.TbGio, 1) }).ToList();
+    var cNguoi = Model.Nguois.Take(8).Select(x => new { ten = x.HoTen, phu = x.SoLuot + " lượt", v = Math.Round(x.TbGio, 1) }).ToList();
+    var cHan = new[]
+    {
+        new { ten = "Đúng hạn", v = Model.TongLuot - Model.TongQuaHan, mau = "#5ea817" },
+        new { ten = "Quá hạn", v = Model.TongQuaHan, mau = "#d9453c" }
+    };
+    var cTt = cacTrangThai.Select(tt => new { ten = tt, v = Model.TheoTrangThai.TryGetValue(tt, out var dem) ? dem : 0, mau = mauTt[tt] }).ToList();
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Báo cáo và thống kê</h3>
-    <a class="btn btn-success @(Model.TongLuot == 0 ? "disabled" : "")"
-       asp-action="XuatExcel"
-       asp-route-tuNgay="@(Model.TuNgay?.ToString("yyyy-MM-dd"))"
-       asp-route-denNgay="@(Model.DenNgay?.ToString("yyyy-MM-dd"))"
-       asp-route-maLoai="@Model.MaLoai">Xuất báo cáo Excel</a>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-chart" /></svg></span>
+    <div>
+        <h3>Báo cáo và thống kê</h3>
+        <div class="ph-sub">Thời gian xử lý, hồ sơ quá hạn và bước gây chậm trễ</div>
+    </div>
+    <div class="ph-actions">
+        <a class="btn btn-success @(Model.TongLuot == 0 ? "disabled" : "")"
+           asp-action="XuatExcel"
+           asp-route-tuNgay="@(Model.TuNgay?.ToString("yyyy-MM-dd"))"
+           asp-route-denNgay="@(Model.DenNgay?.ToString("yyyy-MM-dd"))"
+           asp-route-maLoai="@Model.MaLoai">Xuất báo cáo Excel</a>
+    </div>
 </div>
 
 <div class="banner banner-info py-2"><svg class="ico ico-sm"><use href="#i-eye" /></svg> Phạm vi dữ liệu: <strong>@ViewBag.PhamVi</strong></div>
+
 <form method="get" class="card card-body mb-3">
     <div class="row g-2 align-items-end">
         <div class="col-md-3">
@@ -34,9 +61,14 @@
             <label class="form-label small mb-1">Loại đề nghị</label>
             <select name="maLoai" class="form-select">
                 <option value="">Tất cả</option>
-                @foreach (var l in loaiList)
+                @foreach (var l in loaiList.GroupBy(x => x.MaKyThuat).OrderBy(g => NhomDeNghi.ThuTu(g.Key)))
                 {
-                    <option value="@l.MaLoai" selected="@(Model.MaLoai == l.MaLoai)">@l.TenLoai</option>
+                    <optgroup label="@NhomDeNghi.Ten(l.Key)">
+                        @foreach (var x in l.OrderBy(x => x.TenLoai))
+                        {
+                            <option value="@x.MaLoai" selected="@(Model.MaLoai == x.MaLoai)">@x.TenLoai</option>
+                        }
+                    </optgroup>
                 }
             </select>
         </div>
@@ -49,44 +81,40 @@
 
 @if (Model.TongLuot == 0)
 {
-    <div class="alert alert-light border">Không có dữ liệu trong khoảng thời gian đã chọn.</div>
+    <div class="banner banner-info">Không có dữ liệu trong khoảng thời gian đã chọn.</div>
 }
 else
 {
-    <div class="row mb-3">
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="display-6">@Model.TongLuot</div><div class="text-muted">Lượt xử lý</div>
-                </div>
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-xl-3">
+            <div class="stat">
+                <span class="stat-ico sc-blue"><svg class="ico"><use href="#i-clipboard" /></svg></span>
+                <div><div class="stat-num">@Model.TongLuot</div><div class="stat-lbl">Lượt xử lý</div></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card text-center">
-                <div class="card-body">
-                    <div class="display-6">@Model.TbChung.ToString("0.0")</div><div class="text-muted">Giờ xử lý trung bình</div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="stat">
+                <span class="stat-ico sc-amber"><svg class="ico"><use href="#i-clock" /></svg></span>
+                <div><div class="stat-num">@Model.TbChung.ToString("0.0")</div><div class="stat-lbl">Giờ xử lý trung bình</div></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card text-center border-danger">
-                <div class="card-body">
-                    <div class="display-6 text-danger">@Model.TongQuaHan</div><div class="text-muted">Lượt quá hạn</div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="stat">
+                <span class="stat-ico sc-red"><svg class="ico"><use href="#i-alert" /></svg></span>
+                <div><div class="stat-num text-danger">@Model.TongQuaHan</div><div class="stat-lbl">Lượt quá hạn</div></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card text-center border-danger">
-                <div class="card-body">
-                    <div class="display-6 text-danger">@Model.TyLeQuaHan.ToString("0.#")%</div><div class="text-muted">Tỷ lệ quá hạn</div>
-                </div>
+        <div class="col-6 col-xl-3">
+            <div class="stat">
+                <span class="stat-ico sc-red"><svg class="ico"><use href="#i-chart" /></svg></span>
+                <div><div class="stat-num text-danger">@Model.TyLeQuaHan.ToString("0.#")%</div><div class="stat-lbl">Tỷ lệ quá hạn</div></div>
             </div>
         </div>
     </div>
 
     @if (cham != null)
     {
-        <div class="alert alert-danger">
+        <div class="banner banner-bad">
             <strong>Bước gây chậm trễ nhất:</strong>
             @cham.TenBuoc (@cham.TenLoai, quy trình v@(cham.PhienBan))
             - trung bình <strong>@cham.TbGio.ToString("0.0") giờ</strong>/lượt, @cham.SoQuaHan/@cham.SoLuot lượt quá hạn.
@@ -106,11 +134,39 @@ else
         <div class="card-body d-none" id="aiBody" style="white-space:pre-line"></div>
     </div>
 
+    <div class="sec-head"><svg class="ico"><use href="#i-chart" /></svg>Biểu đồ</div>
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Thời gian xử lý trung bình theo bước (giờ)</div>
+                <div class="card-body"><div id="chBuoc"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Tình trạng đúng hạn của các lượt xử lý</div>
+                <div class="card-body"><div id="chHan"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Số hồ sơ theo trạng thái</div>
+                <div class="card-body"><div id="chTt"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Thời gian xử lý trung bình theo người xử lý (giờ)</div>
+                <div class="card-body"><div id="chNguoi"></div></div>
+            </div>
+        </div>
+    </div>
+
     <div class="card mb-3">
-        <div class="card-header">Thời gian xử lý trung bình theo bước (xếp từ chậm nhất)</div>
+        <div class="card-header">Chi tiết theo bước (xếp từ chậm nhất)</div>
         <div class="table-responsive">
             <table class="table table-bordered align-middle mb-0">
-                <thead class="table-light">
+                <thead>
                     <tr>
                         <th style="width:50px">Hạng</th>
                         <th>Bước</th>
@@ -153,77 +209,134 @@ else
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-7">
-            <div class="card mb-3">
-                <div class="card-header">Theo người xử lý</div>
-                <table class="table table-bordered align-middle mb-0">
-                    <thead class="table-light">
-                        <tr><th>Người xử lý</th><th>Số lượt</th><th>Trung bình (giờ)</th><th>Quá hạn</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var n in Model.Nguois)
-                        {
-                            <tr>
-                                <td>@n.HoTen</td>
-                                <td class="text-center">@n.SoLuot</td>
-                                <td class="text-center">@n.TbGio.ToString("0.0")</td>
-                                <td class="text-center">@n.SoQuaHan</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <div class="col-lg-5">
-            <div class="card mb-3">
-                <div class="card-header">Số hồ sơ theo trạng thái</div>
-                <ul class="list-group list-group-flush">
-                    @foreach (var t in cacTrangThai)
-                    {
-                        <li class="list-group-item d-flex justify-content-between">
-                            <span class="badge @TrangThaiUi.Badge(t)">@t</span>
-                            <strong>@(Model.TheoTrangThai.TryGetValue(t, out var d) ? d : 0)</strong>
-                        </li>
-                    }
-                </ul>
-            </div>
-        </div>
+    <div class="card mb-3">
+        <div class="card-header">Theo người xử lý</div>
+        <table class="table table-bordered align-middle mb-0">
+            <thead>
+                <tr><th>Người xử lý</th><th>Số lượt</th><th>Trung bình (giờ)</th><th>Quá hạn</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var n in Model.Nguois)
+                {
+                    <tr>
+                        <td>@n.HoTen</td>
+                        <td class="text-center">@n.SoLuot</td>
+                        <td class="text-center">@n.TbGio.ToString("0.0")</td>
+                        <td class="text-center">@n.SoQuaHan</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
 }
 
 @section Scripts {
-    <script>
-        const aiBtn = document.getElementById('aiBtn');
-        if (aiBtn) aiBtn.addEventListener('click', async () => {
-            const body = document.getElementById('aiBody');
-            body.classList.remove('d-none');
-            body.textContent = 'AI đang phân tích số liệu...';
-            aiBtn.disabled = true;
-            try {
-                const fd = new FormData();
-                fd.append('__RequestVerificationToken',
-                    document.querySelector('#aiBox input[name=__RequestVerificationToken]').value);
-                @if (Model.TuNgay.HasValue)
-                {
-                    <text>fd.append('tuNgay', '@Model.TuNgay.Value.ToString("yyyy-MM-dd")');</text>
+    @if (Model.TongLuot > 0)
+    {
+        <script>
+            const DU_LIEU = {
+                buoc: @Html.Raw(JsonSerializer.Serialize(cBuoc)),
+                nguoi: @Html.Raw(JsonSerializer.Serialize(cNguoi)),
+                han: @Html.Raw(JsonSerializer.Serialize(cHan)),
+                tt: @Html.Raw(JsonSerializer.Serialize(cTt))
+            };
+
+            const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const rutGon = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+            const khongCoDuLieu = '<div class="text-muted py-4 text-center">Chưa có dữ liệu.</div>';
+
+            // Biểu đồ cột; nhoTop = true thì cột cao nhất tô đỏ
+            function veCot(id, data, nhoTop) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (!data.length) { el.innerHTML = khongCoDuLieu; return; }
+                const W = 560, H = 300, L = 44, R = 12, T = 22, B = 92;
+                const max = Math.max(...data.map(d => d.v), 1);
+                const bw = (W - L - R) / data.length;
+                const dai = H - T - B;
+                let s = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg">`;
+                for (let i = 0; i <= 4; i++) {
+                    const y = T + dai * (1 - i / 4);
+                    s += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#e4e8ee"/>`;
+                    s += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#7b8794">${(max * i / 4).toFixed(max >= 10 ? 0 : 1)}</text>`;
                 }
-                @if (Model.DenNgay.HasValue)
-                {
-                    <text>fd.append('denNgay', '@Model.DenNgay.Value.ToString("yyyy-MM-dd")');</text>
-                }
-                @if (Model.MaLoai.HasValue)
-                {
-                    <text>fd.append('maLoai', '@Model.MaLoai.Value');</text>
-                }
-                const r = await fetch('@Url.Action("NhanXet", "ThongKe")', { method: 'POST', body: fd });
-                const j = await r.json();
-                body.textContent = j.text;
-            } catch (e) {
-                body.textContent = 'Hiện chưa dùng được nhận xét AI.';
+                data.forEach((d, i) => {
+                    const h = dai * d.v / max;
+                    const w = bw * 0.62;
+                    const x = L + i * bw + (bw - w) / 2;
+                    const y = H - B - h;
+                    const mau = (nhoTop && i === 0) ? '#d9453c' : '#1e73d8';
+                    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${mau}"><title>${esc(d.ten)} (${esc(d.phu)}): ${d.v}</title></rect>`;
+                    s += `<text x="${x + w / 2}" y="${y - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#33495f">${d.v}</text>`;
+                    s += `<text transform="translate(${x + w / 2},${H - B + 14}) rotate(-35)" text-anchor="end" font-size="11" fill="#44515f">${esc(rutGon(d.ten, 16))}</text>`;
+                });
+                s += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#9aa5b1"/></svg>`;
+                el.innerHTML = s;
             }
-            aiBtn.disabled = false;
-            aiBtn.textContent = 'Phân tích lại';
-        });
-    </script>
+
+            // Biểu đồ tròn dạng vành khuyên kèm chú thích
+            function veTron(id, data, nhan) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const tong = data.reduce((a, d) => a + d.v, 0);
+                if (tong === 0) { el.innerHTML = khongCoDuLieu; return; }
+                const rr = 56, sw = 30, C = 2 * Math.PI * rr;
+                let acc = 0;
+                let s = '<svg viewBox="0 0 180 180">';
+                s += `<circle cx="90" cy="90" r="${rr}" fill="none" stroke="#f1f3f5" stroke-width="${sw}"/>`;
+                data.filter(d => d.v > 0).forEach(d => {
+                    const len = C * d.v / tong;
+                    s += `<circle cx="90" cy="90" r="${rr}" fill="none" stroke="${d.mau}" stroke-width="${sw}" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-acc}" transform="rotate(-90 90 90)"><title>${esc(d.ten)}: ${d.v}</title></circle>`;
+                    acc += len;
+                });
+                s += `<text x="90" y="90" text-anchor="middle" font-size="26" font-weight="700" fill="#2b3a4a">${tong}</text>`;
+                s += `<text x="90" y="108" text-anchor="middle" font-size="11" fill="#7b8794">${esc(nhan)}</text></svg>`;
+                let g = '<div class="donut-legend">';
+                data.forEach(d => {
+                    g += `<div class="legend-i"><span class="sw" style="background:${d.mau}"></span><span>${esc(d.ten)}</span>` +
+                         `<span class="num">${d.v} <span class="text-muted fw-normal">(${(100 * d.v / tong).toFixed(1)}%)</span></span></div>`;
+                });
+                g += '</div>';
+                el.innerHTML = `<div class="donut-wrap">${s}${g}</div>`;
+            }
+
+            veCot('chBuoc', DU_LIEU.buoc, true);
+            veCot('chNguoi', DU_LIEU.nguoi, false);
+            veTron('chHan', DU_LIEU.han, 'lượt xử lý');
+            veTron('chTt', DU_LIEU.tt, 'hồ sơ');
+
+            // Nhận xét bằng AI
+            const aiBtn = document.getElementById('aiBtn');
+            if (aiBtn) aiBtn.addEventListener('click', async () => {
+                const body = document.getElementById('aiBody');
+                body.classList.remove('d-none');
+                body.textContent = 'AI đang phân tích số liệu...';
+                aiBtn.disabled = true;
+                try {
+                    const fd = new FormData();
+                    fd.append('__RequestVerificationToken',
+                        document.querySelector('#aiBox input[name=__RequestVerificationToken]').value);
+                    @if (Model.TuNgay.HasValue)
+                    {
+                        <text>fd.append('tuNgay', '@Model.TuNgay.Value.ToString("yyyy-MM-dd")');</text>
+                    }
+                    @if (Model.DenNgay.HasValue)
+                    {
+                        <text>fd.append('denNgay', '@Model.DenNgay.Value.ToString("yyyy-MM-dd")');</text>
+                    }
+                    @if (Model.MaLoai.HasValue)
+                    {
+                        <text>fd.append('maLoai', '@Model.MaLoai.Value');</text>
+                    }
+                    const r = await fetch('@Url.Action("NhanXet", "ThongKe")', { method: 'POST', body: fd });
+                    const j = await r.json();
+                    body.textContent = j.text;
+                } catch (e) {
+                    body.textContent = 'Hiện chưa dùng được nhận xét AI.';
+                }
+                aiBtn.disabled = false;
+                aiBtn.textContent = 'Phân tích lại';
+            });
+        </script>
+    }
 }

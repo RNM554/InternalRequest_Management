@@ -1,8 +1,15 @@
 ﻿@model List<InternalRequest_Management.Models.QuyTrinhPheDuyet>
+@using InternalRequest_Management.Models
 @{
     ViewData["Title"] = "Quản lý quy trình phê duyệt";
     var dangChay = (Dictionary<int, int>)ViewBag.DangChay;
     var daDung = (HashSet<int>)ViewBag.QuyTrinhDaDung;
+    var dem = (Dictionary<string, int>)ViewBag.Dem;
+    int tong = ViewBag.Tong;
+    string nhom = ViewBag.Nhom ?? "";
+    var cacNhom = new List<string>(NhomDeNghi.Ma);
+    if (dem.ContainsKey("KHAC")) cacNhom.Add("KHAC");
+    string truoc = "";
 }
 <div class="page-head">
     <span class="ph-ico"><svg class="ico"><use href="#i-flow" /></svg></span>
@@ -22,6 +29,27 @@
     <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
+<form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="nhom" value="@nhom" />
+    <div class="col-md-5">
+        <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên quy trình, loại đề nghị, bước hoặc người xử lý" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary"><svg class="ico"><use href="#i-search" /></svg>Tìm</button>
+        <a asp-action="Index" asp-route-nhom="@nhom" class="btn btn-link">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="tabs-line">
+    <a class="@(nhom == "" ? "active" : "")" asp-action="Index" asp-route-nhom="" asp-route-tuKhoa="@ViewBag.TuKhoa">Tất cả (@tong)</a>
+    @foreach (var n in cacNhom)
+    {
+        <a class="@(nhom == n ? "active" : "")" asp-action="Index" asp-route-nhom="@n" asp-route-tuKhoa="@ViewBag.TuKhoa">
+            <svg class="ico ico-sm"><use href="#@NhomDeNghi.Icon(n)" /></svg> @NhomDeNghi.Ten(n) (@(dem.TryGetValue(n, out var c) ? c : 0))
+        </a>
+    }
+</div>
+
 <table class="table table-bordered align-middle">
     <thead>
         <tr>
@@ -35,10 +63,18 @@
     <tbody>
         @foreach (var q in Model)
         {
-            var dem = dangChay.TryGetValue(q.MaQuyTrinh, out var d) ? d : 0;
+            string g = NhomDeNghi.LaNhomChuan(q.LoaiDeNghi?.MaKyThuat) ? q.LoaiDeNghi!.MaKyThuat : "KHAC";
+            if (nhom == "" && g != truoc)
+            {
+                truoc = g;
+                <tr class="group-row">
+                    <td colspan="5"><svg class="ico"><use href="#@NhomDeNghi.Icon(g)" /></svg>@NhomDeNghi.Ten(g) (@(dem.TryGetValue(g, out var cg) ? cg : 0))</td>
+                </tr>
+            }
+            var soChay = dangChay.TryGetValue(q.MaQuyTrinh, out var d) ? d : 0;
             var msg = q.TrangThaiApDung
-            ? (dem > 0
-            ? $"Quy trình này đang áp dụng cho {dem} đề nghị chưa hoàn thành. Việc ngừng sử dụng chỉ áp dụng cho đề nghị tạo mới, các đề nghị đang xử lý vẫn tiếp tục theo quy trình hiện tại. Tiếp tục?"
+            ? (soChay > 0
+            ? $"Quy trình này đang áp dụng cho {soChay} đề nghị chưa hoàn thành. Việc ngừng sử dụng chỉ áp dụng cho đề nghị tạo mới, các đề nghị đang xử lý vẫn tiếp tục theo quy trình hiện tại. Tiếp tục?"
             : "Ngừng áp dụng quy trình này?")
             : "Bật lại quy trình này? (Các quy trình khác của cùng loại sẽ ngừng áp dụng)";
             var msgXoa = $"Xóa vĩnh viễn quy trình \"{q.TenQuyTrinh}\"? Không thể hoàn tác.";
@@ -88,3 +124,7 @@
         }
     </tbody>
 </table>
+@if (Model.Count == 0)
+{
+    <div class="banner banner-info">Không tìm thấy quy trình phù hợp.</div>
+}

@@ -25,13 +25,100 @@
     <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4">
-        <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên đăng nhập, họ tên, email" />
+@{
+    var pbList = (List<PbOption>)ViewBag.PbList;
+    var cdList = (List<ChucDanh>)ViewBag.ChucDanhList;
+    var vtList = (List<VaiTro>)ViewBag.VaiTroList;
+    int? fPb = ViewBag.MaPhongBan as int?;
+    int? fCd = ViewBag.MaChucDanh as int?;
+    int? fVt = ViewBag.MaVaiTro as int?;
+    string fTt = ViewBag.TrangThai as string ?? "";
+    bool coLoc = !string.IsNullOrWhiteSpace((string?)ViewBag.TuKhoa) || fPb.HasValue || fCd.HasValue || fVt.HasValue || fTt != "";
+}
+@{
+    int tongNguoi = ViewBag.TongNguoi;
+    int soHoatDong = ViewBag.SoHoatDong;
+    var theoVt = (Dictionary<int, int>)ViewBag.SoTheoVaiTro;
+    (string Icon, string Mau) KieuVt(string ten) =>
+        ten == "Người đề nghị" ? ("i-file", "sc-amber")
+        : ten == "Người phê duyệt" ? ("i-clipboard", "sc-teal")
+        : ("i-shield", "sc-blue");
+}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4 col-xl-2">
+        <a class="stat stat-sm" asp-action="Index">
+            <span class="stat-ico sc-blue"><svg class="ico"><use href="#i-users" /></svg></span>
+            <div><div class="stat-num">@tongNguoi</div><div class="stat-lbl">Tổng người dùng</div></div>
+        </a>
     </div>
-    <div class="col-auto">
+    <div class="col-6 col-md-4 col-xl-2">
+        <a class="stat stat-sm" asp-action="Index" asp-route-trangThai="hoatdong">
+            <span class="stat-ico sc-green"><svg class="ico"><use href="#i-check" /></svg></span>
+            <div><div class="stat-num">@soHoatDong</div><div class="stat-lbl">Đang hoạt động</div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a class="stat stat-sm" asp-action="Index" asp-route-trangThai="khoa">
+            <span class="stat-ico sc-gray"><svg class="ico"><use href="#i-ban" /></svg></span>
+            <div><div class="stat-num">@(tongNguoi - soHoatDong)</div><div class="stat-lbl">Đã khóa</div></div>
+        </a>
+    </div>
+    @foreach (var v in vtList)
+    {
+        var kv = KieuVt(v.TenVaiTro);
+        <div class="col-6 col-md-4 col-xl-2">
+            <a class="stat stat-sm" asp-action="Index" asp-route-maVaiTro="@v.MaVaiTro">
+                <span class="stat-ico @kv.Mau"><svg class="ico"><use href="#@kv.Icon" /></svg></span>
+                <div><div class="stat-num">@(theoVt.TryGetValue(v.MaVaiTro, out var soVt) ? soVt : 0)</div><div class="stat-lbl">@v.TenVaiTro</div></div>
+            </a>
+        </div>
+    }
+</div>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-lg-4">
+        <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên đăng nhập, họ tên, email hoặc phòng ban" />
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <select name="maPhongBan" class="form-select" onchange="this.form.submit()">
+            <option value="">Tất cả phòng ban</option>
+            @foreach (var o in pbList)
+            {
+                <option value="@o.Ma" selected="@(fPb == o.Ma)">@o.Nhan</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <select name="maChucDanh" class="form-select" onchange="this.form.submit()">
+            <option value="">Tất cả chức danh</option>
+            @foreach (var c in cdList)
+            {
+                <option value="@c.MaChucDanh" selected="@(fCd == c.MaChucDanh)">@c.TenChucDanh</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <select name="maVaiTro" class="form-select" onchange="this.form.submit()">
+            <option value="">Tất cả vai trò</option>
+            @foreach (var v in vtList)
+            {
+                <option value="@v.MaVaiTro" selected="@(fVt == v.MaVaiTro)">@v.TenVaiTro</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <select name="trangThai" class="form-select" onchange="this.form.submit()">
+            <option value="">Mọi trạng thái</option>
+            <option value="hoatdong" selected="@(fTt == "hoatdong")">Đang hoạt động</option>
+            <option value="khoa" selected="@(fTt == "khoa")">Đã khóa</option>
+        </select>
+    </div>
+    <div class="col-12">
         <button type="submit" class="btn btn-primary"><svg class="ico"><use href="#i-search" /></svg>Tìm</button>
-        <a asp-action="Index" class="btn btn-link">Xóa lọc</a>
+        @if (coLoc)
+        {
+            <a asp-action="Index" class="btn btn-link">Xóa lọc</a>
+        }
+        <span class="text-muted small ms-2">Đang hiển thị @Model.Count / @tongNguoi người dùng</span>
     </div>
 </form>
 
@@ -106,3 +193,8 @@
         }
     </tbody>
 </table>
+
+@if (Model.Count == 0)
+{
+    <div class="banner banner-info">Không tìm thấy người dùng phù hợp.</div>
+}

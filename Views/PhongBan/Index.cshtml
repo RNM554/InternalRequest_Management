@@ -1,10 +1,15 @@
 ﻿@model List<InternalRequest_Management.Models.PhongBanRow>
 @{
     ViewData["Title"] = "Quản lý phòng ban";
+    bool dangTim = ViewBag.DangTim == true;
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Quản lý phòng ban</h3>
-    <a asp-action="Create" class="btn btn-primary">Thêm mới</a>
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-building" /></svg></span>
+    <div>
+        <h3>Quản lý phòng ban</h3>
+        <div class="ph-sub">Bấm dấu + để xem phòng ban trực thuộc, bấm tên để xem thành viên</div>
+    </div>
+    <div class="ph-actions"><a asp-action="Create" class="btn btn-primary"><svg class="ico"><use href="#i-plus" /></svg>Thêm mới</a></div>
 </div>
 
 @if (TempData["ThongBao"] != null)
@@ -16,18 +21,35 @@
     <div class="banner banner-bad">@TempData["Loi"]</div>
 }
 
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-5">
+        <input name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên phòng ban hoặc phòng ban cấp trên" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary"><svg class="ico"><use href="#i-search" /></svg>Tìm</button>
+        <a asp-action="Index" class="btn btn-link">Xóa lọc</a>
+    </div>
+    @if (!dangTim)
+    {
+        <div class="col-auto ms-auto">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="moHet">Mở rộng tất cả</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="dongHet">Thu gọn tất cả</button>
+        </div>
+    }
+</form>
+
 @if (Model.Count == 0)
 {
-    <div class="banner banner-info">Chưa có phòng ban nào.</div>
+    <div class="banner banner-info">@(dangTim ? "Không tìm thấy phòng ban phù hợp." : "Chưa có phòng ban nào.")</div>
 }
 else
 {
-    <table class="table table-bordered align-middle">
-        <thead class="table-light">
+    <table class="table table-bordered align-middle" id="cay">
+        <thead>
             <tr>
                 <th>Tên phòng ban</th>
                 <th>Cấp trên</th>
-                <th class="text-center">Số người</th>
+                <th class="text-center">Thành viên</th>
                 <th class="text-center">Phòng ban con</th>
                 <th>Trạng thái</th>
                 <th style="width:240px"></th>
@@ -37,21 +59,34 @@ else
             @foreach (var r in Model)
             {
                 var p = r.PhongBan;
+                bool coCon = r.SoCon > 0 && !dangTim;
+                string an = (!dangTim && r.Cap > 0) ? "d-none" : "";
                 string msg = p.TrangThai
                 ? ((r.SoNguoiHoatDong > 0 || r.SoConHoatDong > 0)
                 ? $"Phòng ban này đang có {r.SoNguoiHoatDong} người dùng hoạt động và {r.SoConHoatDong} phòng ban con còn hoạt động. Ngừng hoạt động thì không thể chọn phòng ban này cho người dùng mới, người dùng hiện tại vẫn giữ nguyên. Tiếp tục?"
                 : "Ngừng hoạt động phòng ban này?")
                 : "Bật lại phòng ban này?";
-                <tr class="@(p.TrangThai ? "" : "table-secondary")">
+                <tr class="@(p.TrangThai ? "" : "table-secondary") @an" data-id="@p.MaPhongBan" data-parent="@(dangTim ? "" : (p.MaPhongBanCha?.ToString() ?? ""))">
                     <td style="padding-left:@(12 + r.Cap * 26)px">
-                        @if (r.Cap > 0)
+                        @if (coCon)
                         {
-                            <span class="text-muted">└ </span>
+                            <button type="button" class="tg" data-id="@p.MaPhongBan" data-open="0">+</button>
                         }
-                        <strong>@p.TenPhongBan</strong>
+                        else if (!dangTim)
+                        {
+
+                            <span class="tg-sp"></span>
+                        }
+                        <a asp-action="ChiTiet" asp-route-id="@p.MaPhongBan" class="fw-semibold text-decoration-none ms-1">@p.TenPhongBan</a>
                     </td>
                     <td>@r.TenCha</td>
-                    <td class="text-center">@r.SoNguoi</td>
+                    <td class="text-center">
+                        @r.SoNguoiCaCay
+                        @if (r.SoNguoiCaCay != r.SoNguoi)
+                        {
+                            <div class="small text-muted">trực tiếp @r.SoNguoi</div>
+                        }
+                    </td>
                     <td class="text-center">@r.SoCon</td>
                     <td>
                         @if (p.TrangThai)
@@ -65,17 +100,17 @@ else
                         }
                     </td>
                     <td>
-                        <a asp-action="Edit" asp-route-id="@p.MaPhongBan" class="btn btn-sm btn-outline-primary">Sửa</a>
+                        <a asp-action="Edit" asp-route-id="@p.MaPhongBan" class="btn btn-sm btn-outline-primary"><svg class="ico"><use href="#i-edit" /></svg>Sửa</a>
                         <form asp-action="DoiTrangThai" asp-route-id="@p.MaPhongBan" method="post" class="d-inline" data-msg="@msg">
-                            <button type="submit" class="btn btn-sm @(p.TrangThai ? "btn-outline-danger" : "btn-outline-success")">
-                                @(p.TrangThai ? "Ngừng" : "Bật lại")
+                            <button type="submit" class="btn btn-sm @(p.TrangThai ? "btn-outline-warning" : "btn-outline-success")">
+                                <svg class="ico"><use href="#@(p.TrangThai ? "i-ban" : "i-refresh")" /></svg>@(p.TrangThai ? "Ngừng" : "Bật lại")
                             </button>
                         </form>
                         @if (r.SoNguoi == 0 && r.SoCon == 0)
                         {
                             <form asp-action="Xoa" asp-route-id="@p.MaPhongBan" method="post" class="d-inline"
                                   data-msg="Xóa vĩnh viễn phòng ban &quot;@p.TenPhongBan&quot;? Không thể hoàn tác.">
-                                <button type="submit" class="btn btn-sm btn-outline-secondary">Xóa</button>
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><svg class="ico"><use href="#i-trash" /></svg>Xóa</button>
                             </form>
                         }
                     </td>
@@ -83,4 +118,39 @@ else
             }
         </tbody>
     </table>
+}
+
+@section Scripts {
+    <script>
+        const cay = document.getElementById('cay');
+        if (cay) {
+            const con = id => [...cay.querySelectorAll('tr[data-parent="' + id + '"]')];
+            const dong = id => con(id).forEach(r => {
+                r.classList.add('d-none');
+                const b = r.querySelector('.tg');
+                if (b) { b.textContent = '+'; b.dataset.open = '0'; }
+                dong(r.dataset.id);
+            });
+            cay.addEventListener('click', e => {
+                const b = e.target.closest('.tg');
+                if (!b) return;
+                if (b.dataset.open === '1') {
+                    b.dataset.open = '0'; b.textContent = '+'; dong(b.dataset.id);
+                } else {
+                    b.dataset.open = '1'; b.textContent = '−';
+                    con(b.dataset.id).forEach(r => r.classList.remove('d-none'));
+                }
+            });
+            const moHet = document.getElementById('moHet');
+            const dongHet = document.getElementById('dongHet');
+            if (moHet) moHet.addEventListener('click', () => {
+                cay.querySelectorAll('tbody tr').forEach(r => r.classList.remove('d-none'));
+                cay.querySelectorAll('.tg').forEach(b => { b.dataset.open = '1'; b.textContent = '−'; });
+            });
+            if (dongHet) dongHet.addEventListener('click', () => {
+                cay.querySelectorAll('tbody tr').forEach(r => { if (r.dataset.parent !== '') r.classList.add('d-none'); });
+                cay.querySelectorAll('.tg').forEach(b => { b.dataset.open = '0'; b.textContent = '+'; });
+            });
+        }
+    </script>
 }

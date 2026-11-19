@@ -16,13 +16,34 @@ namespace InternalRequest_Management.Controllers
             _db = db;
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? nhom, string? tuKhoa)
         {
             var ds = await _db.QuyTrinhPheDuyets
                 .Include(q => q.LoaiDeNghi)
                 .Include(q => q.BuocQuyTrinhs).ThenInclude(b => b.NguoiXuLy)
-                .OrderBy(q => q.MaLoai).ThenByDescending(q => q.PhienBan)
                 .ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                var k = tuKhoa.Trim();
+                ds = ds.Where(q => q.TenQuyTrinh.Contains(k, StringComparison.OrdinalIgnoreCase)
+                    || (q.LoaiDeNghi != null && q.LoaiDeNghi.TenLoai.Contains(k, StringComparison.OrdinalIgnoreCase))
+                    || NhomDeNghi.Ten(q.LoaiDeNghi?.MaKyThuat).Contains(k, StringComparison.OrdinalIgnoreCase)
+                    || q.BuocQuyTrinhs.Any(b => b.TenBuoc.Contains(k, StringComparison.OrdinalIgnoreCase)
+                        || (b.NguoiXuLy != null && b.NguoiXuLy.HoTen.Contains(k, StringComparison.OrdinalIgnoreCase))))
+                    .ToList();
+            }
+
+            string KhoaNhom(QuyTrinhPheDuyet q) => NhomDeNghi.LaNhomChuan(q.LoaiDeNghi?.MaKyThuat) ? q.LoaiDeNghi!.MaKyThuat : "KHAC";
+            ViewBag.Dem = ds.GroupBy(KhoaNhom).ToDictionary(g => g.Key, g => g.Count());
+            ViewBag.Tong = ds.Count;
+
+            if (!string.IsNullOrEmpty(nhom))
+                ds = ds.Where(q => KhoaNhom(q) == nhom).ToList();
+
+            ds = ds.OrderBy(q => NhomDeNghi.ThuTu(q.LoaiDeNghi?.MaKyThuat))
+                   .ThenBy(q => q.LoaiDeNghi?.TenLoai)
+                   .ThenByDescending(q => q.PhienBan).ToList();
 
             // Số đề nghị đang xử lý theo từng quy trình
             ViewBag.DangChay = await _db.HoSoDeNghis
@@ -37,6 +58,8 @@ namespace InternalRequest_Management.Controllers
                 .Where(h => h.MaQuyTrinh != null)
                 .Select(h => h.MaQuyTrinh!.Value).Distinct().ToListAsync()).ToHashSet();
 
+            ViewBag.Nhom = nhom ?? "";
+            ViewBag.TuKhoa = tuKhoa;
             return View(ds);
         }
 

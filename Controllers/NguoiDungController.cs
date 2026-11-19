@@ -23,8 +23,29 @@ namespace InternalRequest_Management.Controllers
         private int Me => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         // ===================== DANH SÁCH =====================
-        public async Task<IActionResult> Index(string? tuKhoa)
+        public async Task<IActionResult> Index(string? tuKhoa, int? maPhongBan, int? maChucDanh, int? maVaiTro, string? trangThai)
         {
+            var phongBans = await _db.PhongBans.AsNoTracking().ToListAsync();
+
+            // Phòng ban và toàn bộ phòng ban con.
+            // Riêng phòng ban cấp cao nhất (Ban Giám đốc) chỉ gồm thành viên của chính nó.
+            List<int> CayCon(int goc)
+            {
+                var gocPb = phongBans.FirstOrDefault(p => p.MaPhongBan == goc);
+                if (gocPb != null && gocPb.MaPhongBanCha == null) return new List<int> { goc };
+
+                var kq = new HashSet<int> { goc };
+                var hang = new Queue<int>();
+                hang.Enqueue(goc);
+                while (hang.Count > 0)
+                {
+                    var cur = hang.Dequeue();
+                    foreach (var c in phongBans.Where(x => x.MaPhongBanCha == cur))
+                        if (kq.Add(c.MaPhongBan)) hang.Enqueue(c.MaPhongBan);
+                }
+                return kq.ToList();
+            }
+
             var q = _db.NguoiDungs
                 .Include(u => u.PhongBan)
                 .Include(u => u.ChucDanh)
@@ -34,11 +55,47 @@ namespace InternalRequest_Management.Controllers
             if (!string.IsNullOrWhiteSpace(tuKhoa))
             {
                 var k = tuKhoa.Trim();
+                var idsPb = new HashSet<int>();
+                foreach (var p in phongBans.Where(p => p.TenPhongBan.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                    idsPb.UnionWith(CayCon(p.MaPhongBan));
+                var idsPbList = idsPb.ToList();
+
                 q = q.Where(u => u.TenDangNhap.Contains(k) || u.HoTen.Contains(k)
-                              || (u.Email != null && u.Email.Contains(k)));
+                              || (u.Email != null && u.Email.Contains(k))
+                              || (u.MaPhongBan != null && idsPbList.Contains(u.MaPhongBan.Value)));
             }
+            if (maPhongBan.HasValue)
+            {
+                var ids = CayCon(maPhongBan.Value);
+                q = q.Where(u => u.MaPhongBan != null && ids.Contains(u.MaPhongBan.Value));
+            }
+            if (maChucDanh.HasValue) q = q.Where(u => u.MaChucDanh == maChucDanh);
+            if (maVaiTro.HasValue) q = q.Where(u => u.NguoiDungVaiTros.Any(r => r.MaVaiTro == maVaiTro));
+            if (trangThai == "hoatdong") q = q.Where(u => u.TrangThai);
+            else if (trangThai == "khoa") q = q.Where(u => !u.TrangThai);
 
             var ds = await q.OrderBy(u => u.HoTen).ToListAsync();
+
+            // Danh sách phòng ban dạng cây (thụt dòng) cho ô lọc
+            var pbList = new List<PbOption>();
+            var da = new HashSet<int>();
+            void Duyet(int? cha, int cap)
+            {
+                foreach (var p in phongBans.Where(x => x.MaPhongBanCha == cha).OrderBy(x => x.TenPhongBan))
+                {
+                    if (!da.Add(p.MaPhongBan)) continue;
+                    pbList.Add(new PbOption
+                    {
+                        Ma = p.MaPhongBan,
+                        Nhan = new string('\u00A0', cap * 3) + (cap > 0 ? "└ " : "") + p.TenPhongBan + (p.TrangThai ? "" : " (ngừng)")
+                    });
+                    Duyet(p.MaPhongBan, cap + 1);
+                }
+            }
+            Duyet(null, 0);
+            ViewBag.PbList = pbList;
+            ViewBag.ChucDanhList = await _db.ChucDanhs.OrderBy(c => c.TenChucDanh).ToListAsync();
+            ViewBag.VaiTroList = await _db.VaiTros.OrderBy(v => v.MaVaiTro).ToListAsync();
 
             // Số bước được gán trong quy trình đang áp dụng
             ViewBag.BuocDuocGan = await _db.BuocQuyTrinhs
@@ -62,7 +119,17 @@ namespace InternalRequest_Management.Controllers
             coLienQuan.UnionWith(await _db.BuocQuyTrinhs.Select(x => x.MaNguoiDung).Distinct().ToListAsync());
             ViewBag.CoLienQuan = coLienQuan;
 
+            ViewBag.TongNguoi = await _db.NguoiDungs.CountAsync();
+            ViewBag.SoHoatDong = await _db.NguoiDungs.CountAsync(u => u.TrangThai);
+            ViewBag.SoTheoVaiTro = await _db.NguoiDungVaiTros
+                .GroupBy(x => x.MaVaiTro)
+                .Select(g => new { g.Key, Dem = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Dem);
             ViewBag.TuKhoa = tuKhoa;
+            ViewBag.MaPhongBan = maPhongBan;
+            ViewBag.MaChucDanh = maChucDanh;
+            ViewBag.MaVaiTro = maVaiTro;
+            ViewBag.TrangThai = trangThai;
             ViewBag.MaToi = Me;
             return View(ds);
         }

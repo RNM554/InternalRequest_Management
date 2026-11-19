@@ -1,7 +1,9 @@
 ﻿@model InternalRequest_Management.Models.LoaiDeNghiVm
+@using InternalRequest_Management.Models
 @{
     var laTao = Model.MaLoai == 0;
     ViewData["Title"] = laTao ? "Thêm loại đề nghị" : "Sửa loại đề nghị";
+    bool khoa = ViewBag.KhoaNhom == true;
 }
 <h3>@ViewData["Title"]</h3>
 
@@ -10,15 +12,31 @@
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <div class="mb-3">
-        <label asp-for="TenLoai" class="form-label"></label>
-        <input asp-for="TenLoai" class="form-control" />
-        <span asp-validation-for="TenLoai" class="text-danger"></span>
+        <label asp-for="MaKyThuat" class="form-label"></label>
+        @if (khoa)
+        {
+            <input type="hidden" asp-for="MaKyThuat" />
+            <input class="form-control" value="@NhomDeNghi.Ten(Model.MaKyThuat)" disabled />
+            <div class="form-text">Loại này đã có hồ sơ nên không thể đổi nhóm.</div>
+        }
+        else
+        {
+            <select asp-for="MaKyThuat" class="form-select">
+                <option value="">-- Chọn nhóm --</option>
+                @foreach (var m in NhomDeNghi.Ma)
+                {
+                    <option value="@m" selected="@(Model.MaKyThuat == m)">@NhomDeNghi.Ten(m)</option>
+                }
+            </select>
+            <div class="form-text">Nhóm quyết định biểu mẫu người dùng phải nhập (nghỉ phép chỉ có ngày và nội dung, hai nhóm còn lại thêm địa điểm và kinh phí).</div>
+        }
+        <span asp-validation-for="MaKyThuat" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label asp-for="MaKyThuat" class="form-label"></label>
-        <input asp-for="MaKyThuat" class="form-control" />
-        <span asp-validation-for="MaKyThuat" class="text-danger"></span>
+        <label asp-for="TenLoai" class="form-label"></label>
+        <input asp-for="TenLoai" class="form-control" placeholder="Ví dụ: Nghỉ phép dài hạn" />
+        <span asp-validation-for="TenLoai" class="text-danger"></span>
     </div>
 
     <div class="form-check mb-3">

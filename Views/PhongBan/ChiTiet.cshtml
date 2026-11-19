@@ -1,0 +1,153 @@
+﻿@model InternalRequest_Management.Models.PhongBanChiTietVm
+@using InternalRequest_Management.Models
+@{
+    ViewData["Title"] = "Chi tiết phòng ban " + Model.PhongBan.TenPhongBan;
+    var lanhDao = Model.Nhom.SelectMany(n => n.Truong.Select(u => new { U = u, Don = n.PhongBan.TenPhongBan })).ToList();
+}
+<div class="page-head">
+    <span class="ph-ico"><svg class="ico"><use href="#i-building" /></svg></span>
+    <div>
+        <h3>@Model.PhongBan.TenPhongBan</h3>
+        <div class="ph-sub">
+            Cấp trên: @(Model.TenCha ?? "không có") · @Model.TongNguoi thành viên
+            @if (Model.LaGoc)
+            {
+                <text> · @Model.ConTrucThuoc.Count phòng ban trực thuộc</text>
+            }
+            else if (Model.Nhom.Count > 1)
+            {
+
+                <text> · @(Model.Nhom.Count - 1) đơn vị trực thuộc</text>
+            }
+            @if (!Model.PhongBan.TrangThai)
+            {
+                <span class="badge bg-secondary ms-1">Ngừng hoạt động</span>
+            }
+        </div>
+    </div>
+    <div class="ph-actions">
+        <a asp-action="Index" class="btn btn-outline-secondary">‹ Quay lại</a>
+        <a asp-action="Edit" asp-route-id="@Model.PhongBan.MaPhongBan" class="btn btn-outline-primary"><svg class="ico"><use href="#i-edit" /></svg>Sửa</a>
+    </div>
+</div>
+
+@if (!Model.LaGoc)
+{
+    <div class="sec-head"><svg class="ico"><use href="#i-shield" /></svg>Trưởng và tổ trưởng</div>
+    @if (lanhDao.Count == 0)
+    {
+        <div class="banner banner-info">Chưa xác định người đứng đầu. Gán chức danh có chữ "Trưởng" hoặc "Phó" cho thành viên để hiển thị ở đây.</div>
+    }
+    else
+    {
+        <div class="row g-2 mb-4">
+            @foreach (var x in lanhDao)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <div class="leader-card">
+                        <span class="avatar @UiHelper.AvatarClass(x.U.MaNguoiDung)">@UiHelper.Initials(x.U.HoTen)</span>
+                        <div>
+                            <div class="nm">@x.U.HoTen</div>
+                            <div class="sub">@x.U.ChucDanh?.TenChucDanh · @x.Don</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+<div class="sec-head"><svg class="ico"><use href="#i-users" /></svg>@(Model.LaGoc ? "Thành viên" : "Thành viên theo phòng và tổ")</div>
+@foreach (var n in Model.Nhom)
+{
+    var tatCa = n.Truong.Concat(n.ThanhVien).ToList();
+    <div class="card mb-3" style="margin-left:@(n.Cap * 24)px">
+        <div class="card-header d-flex align-items-center gap-2">
+            <svg class="ico"><use href="#i-building" /></svg>
+            @n.PhongBan.TenPhongBan
+            <span class="badge bg-secondary">@tatCa.Count người</span>
+            @if (n.Cap > 0)
+            {
+                <span class="vtag">Đơn vị trực thuộc</span>
+            }
+        </div>
+        @if (tatCa.Count == 0)
+        {
+            <div class="card-body text-muted">Chưa có thành viên.</div>
+        }
+        else
+        {
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th colspan="2">Thành viên</th>
+                        <th>Chức danh</th>
+                        <th>Vai trò</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in tatCa)
+                    {
+                        bool laTruong = n.Truong.Contains(u);
+                        <tr class="@(u.TrangThai ? "" : "table-secondary")">
+                            <td style="width:44px"><span class="avatar avatar-sm @UiHelper.AvatarClass(u.MaNguoiDung)">@UiHelper.Initials(u.HoTen)</span></td>
+                            <td>
+                                <span class="fw-semibold">@u.HoTen</span>
+                                @if (laTruong)
+                                {
+                                    <span class="badge badge-truong ms-1">@(Model.LaGoc ? "Lãnh đạo" : "Trưởng")</span>
+                                }
+                                <div class="small text-muted">@u.TenDangNhap · @u.Email</div>
+                            </td>
+                            <td>@u.ChucDanh?.TenChucDanh</td>
+                            <td>
+                                @foreach (var r in u.NguoiDungVaiTros)
+                                {
+                                    <span class="badge bg-primary">@r.VaiTro?.TenVaiTro</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.TrangThai)
+                                {
+                                    <span class="badge bg-success">Đang hoạt động</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge bg-secondary">Đã khóa</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@if (Model.LaGoc)
+{
+    <div class="sec-head"><svg class="ico"><use href="#i-building" /></svg>Các phòng ban trực thuộc</div>
+    @if (Model.ConTrucThuoc.Count == 0)
+    {
+        <div class="banner banner-info">Chưa có phòng ban trực thuộc.</div>
+    }
+    else
+    {
+        <div class="row g-2 mb-3">
+            @foreach (var c in Model.ConTrucThuoc)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <a asp-action="ChiTiet" asp-route-id="@c.Ma" class="stat stat-sm @(c.TrangThai ? "" : "opacity-50")">
+                        <span class="stat-ico sc-blue"><svg class="ico"><use href="#i-building" /></svg></span>
+                        <div>
+                            <div class="fw-semibold">@c.Ten</div>
+                            <div class="stat-lbl">@c.SoNguoi thành viên@(c.TrangThai ? "" : " · ngừng hoạt động")</div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+}

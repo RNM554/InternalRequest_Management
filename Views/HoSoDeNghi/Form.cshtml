@@ -6,6 +6,11 @@
     ViewData["Title"] = laTao ? "Tạo đề nghị mới" : "Chỉnh sửa đề nghị " + ViewBag.SoHoSo;
     var loaiList = (List<LoaiDeNghi>)ViewBag.LoaiList;
     var tepHienCo = Model.TepHienCo ?? new List<TepInfo>();
+
+    string Nh(string? ma) => NhomDeNghi.LaNhomChuan(ma) ? ma! : "KHAC";
+    var demNhom = loaiList.GroupBy(l => Nh(l.MaKyThuat)).ToDictionary(g => g.Key, g => g.Count());
+    var cacNhom = new List<string>(NhomDeNghi.Ma);
+    if (demNhom.ContainsKey("KHAC")) cacNhom.Add("KHAC");
 }
 <h3>@ViewData["Title"]</h3>
 
@@ -13,8 +18,28 @@
     <input type="hidden" asp-for="MaHoSo" />
     <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
+    @if (laTao)
+    {
+        <div class="mb-3">
+            <label class="form-label">1. Chọn nhóm đề nghị</label>
+            <div class="nhom-grid">
+                @foreach (var n in cacNhom)
+                {
+                    int c = demNhom.TryGetValue(n, out var dn) ? dn : 0;
+                    <button type="button" class="nhom-card" data-nhom="@n" @(c == 0 ? "disabled" : "")>
+                        <svg class="ico"><use href="#@NhomDeNghi.Icon(n)" /></svg>
+                        <span>
+                            <span class="nm d-block">@NhomDeNghi.Ten(n)</span>
+                            <span class="sub">@(c == 0 ? "Chưa có loại" : c + " loại")</span>
+                        </span>
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
     <div class="mb-3">
-        <label asp-for="MaLoai" class="form-label"></label>
+        <label asp-for="MaLoai" class="form-label">@(laTao ? "2. Chọn loại đề nghị" : "Loại đề nghị")</label>
         @if (laTao)
         {
             <select asp-for="MaLoai" class="form-select">
@@ -122,25 +147,60 @@
 
 @section Scripts {
     <script>
+        const NHOM_CHUAN = ['NGHI_PHEP', 'CONG_TAC', 'HOAT_DONG'];
+        const nhomCua = ma => NHOM_CHUAN.includes(ma) ? ma : 'KHAC';
+        const sel = document.getElementById('MaLoai');
+        const laChon = sel && sel.tagName === 'SELECT';
+        let tatCa = [];
+        if (laChon) {
+            tatCa = [...sel.options].filter(o => o.value !== '0')
+                .map(o => ({ v: o.value, t: o.textContent.trim(), ma: o.dataset.ma }));
+        }
+
         function maHienTai() {
-            const s = document.getElementById('MaLoai');
-            if (s && s.tagName === 'SELECT') return s.selectedOptions[0]?.dataset.ma || '';
+            if (laChon) return sel.selectedOptions[0]?.dataset.ma || '';
             const h = document.getElementById('ma-ky-thuat');
             return h ? h.value : '';
         }
+
         function capNhat() {
             const ma = maHienTai();
-            const s = document.getElementById('MaLoai');
-            const chuaChon = s && s.tagName === 'SELECT' && s.value === '0';
+            const chuaChon = laChon && (sel.value === '0' || sel.disabled);
             document.getElementById('vung-form').style.display = chuaChon ? 'none' : '';
             const nghiPhep = ma === 'NGHI_PHEP';
             document.getElementById('nhom-diadiem').style.display = nghiPhep ? 'none' : '';
             document.getElementById('nhom-kinhphi').style.display = nghiPhep ? 'none' : '';
         }
-        const sel = document.getElementById('MaLoai');
-        if (sel && sel.tagName === 'SELECT') sel.addEventListener('change', capNhat);
+
+        // Chọn nhóm thì ô loại chỉ còn các biến thể của nhóm đó
+        function chonNhom(n) {
+            const cu = sel.value;
+            document.querySelectorAll('.nhom-card').forEach(b => b.classList.toggle('active', b.dataset.nhom === n));
+            sel.innerHTML = '';
+            const p = document.createElement('option');
+            p.value = '0';
+            p.textContent = n ? '-- Chọn loại trong nhóm --' : '-- Chọn nhóm đề nghị trước --';
+            sel.appendChild(p);
+            tatCa.filter(x => nhomCua(x.ma) === n).forEach(x => {
+                const o = document.createElement('option');
+                o.value = x.v; o.textContent = x.t; o.dataset.ma = x.ma;
+                if (x.v === cu) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.disabled = !n;
+            capNhat();
+        }
+
+        if (laChon) {
+            document.querySelectorAll('.nhom-card').forEach(b =>
+                b.addEventListener('click', () => { if (!b.disabled) chonNhom(b.dataset.nhom); }));
+            sel.addEventListener('change', capNhat);
+            const dangChon = tatCa.find(x => x.v === sel.value);
+            chonNhom(dangChon ? nhomCua(dangChon.ma) : '');
+        }
         capNhat();
 
+        // Kiểm tra bằng AI
         const nutAi = document.getElementById('aiKiemTra');
         nutAi.addEventListener('click', async () => {
             const frm = document.getElementById('MaLoai').closest('form');

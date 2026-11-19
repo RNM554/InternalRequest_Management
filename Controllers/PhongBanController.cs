@@ -17,7 +17,7 @@ namespace InternalRequest_Management.Controllers
         }
 
         // ===================== DANH SÁCH DẠNG CÂY =====================
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? tuKhoa)
         {
             var all = await _db.PhongBans.AsNoTracking().ToListAsync();
 
@@ -27,6 +27,16 @@ namespace InternalRequest_Management.Controllers
                 .ToDictionaryAsync(x => x.Key, x => (x.Tong, x.HoatDong));
 
             var ten = all.ToDictionary(p => p.MaPhongBan, p => p.TenPhongBan);
+
+            int TongCay(int id, int sau)
+            {
+                nguoi.TryGetValue(id, out var n);
+                int t = n.Tong;
+                if (sau > 20) return t;
+                foreach (var c in all.Where(x => x.MaPhongBanCha == id)) t += TongCay(c.MaPhongBan, sau + 1);
+                return t;
+            }
+
             var rows = new List<PhongBanRow>();
             var daDuyet = new HashSet<int>();
 
@@ -44,6 +54,7 @@ namespace InternalRequest_Management.Controllers
                         TenCha = p.MaPhongBanCha.HasValue && ten.ContainsKey(p.MaPhongBanCha.Value) ? ten[p.MaPhongBanCha.Value] : null,
                         SoNguoi = n.Tong,
                         SoNguoiHoatDong = n.HoatDong,
+                        SoNguoiCaCay = p.MaPhongBanCha == null ? n.Tong : TongCay(p.MaPhongBan, 0),
                         SoCon = con.Count,
                         SoConHoatDong = con.Count(c => c.TrangThai)
                     });
@@ -52,9 +63,113 @@ namespace InternalRequest_Management.Controllers
             }
             Duyet(null, 0);
 
+            bool dangTim = !string.IsNullOrWhiteSpace(tuKhoa);
+            if (dangTim)
+            {
+                var k = tuKhoa!.Trim();
+                rows = rows.Where(r => r.PhongBan.TenPhongBan.Contains(k, StringComparison.OrdinalIgnoreCase)
+                                    || (r.TenCha != null && r.TenCha.Contains(k, StringComparison.OrdinalIgnoreCase))).ToList();
+                foreach (var r in rows) r.Cap = 0; // đang tìm thì hiển thị phẳng
+            }
+
+            ViewBag.TuKhoa = tuKhoa;
+            ViewBag.DangTim = dangTim;
             return View(rows);
         }
 
+        // ===================== CHI TIẾT: thành viên chia theo phòng/tổ =====================
+        private static bool CoTuKhoaTruong(string? chucDanh) =>
+            !string.IsNullOrEmpty(chucDanh)
+            && (chucDanh.Contains("trưởng", StringComparison.OrdinalIgnoreCase)
+                || chucDanh.Contains("phó", StringComparison.OrdinalIgnoreCase)
+                || chucDanh.Contains("giám đốc", StringComparison.OrdinalIgnoreCase));
+
+        // Thứ tự lãnh đạo khi xem Ban Giám đốc: Chủ tịch, Tổng giám đốc/CEO, các giám đốc, phó, còn lại
+        private static int HangLanhDao(string? chucDanh)
+        {
+            var c = (chucDanh ?? "").ToLowerInvariant();
+            if (c.Contains("chủ tịch")) return 0;
+            if (c.Contains("tổng giám đốc") || c.Contains("ceo")) return 1;
+            if (c.Contains("phó")) return 3;
+            if (c.Contains("giám đốc")) return 2;
+            return 4;
+        }
+
+        public async Task<IActionResult> ChiTiet(int id)
+        {
+            var all = await _db.PhongBans.AsNoTracking().ToListAsync();
+            var goc = all.FirstOrDefault(p => p.MaPhongBan == id);
+            if (goc == null) return NotFound();
+
+            // Phòng ban cấp cao nhất (Ban Giám đốc) chỉ gồm thành viên của chính nó
+            bool laGoc = goc.MaPhongBanCha == null;
+
+            var thuTu = new List<(PhongBan Pb, int Cap)>();
+            var da = new HashSet<int>();
+            void Duyet(PhongBan p, int cap)
+            {
+                if (!da.Add(p.MaPhongBan)) return;
+                thuTu.Add((p, cap));
+                if (laGoc) return;
+                foreach (var c in all.Where(x => x.MaPhongBanCha == p.MaPhongBan).OrderBy(x => x.TenPhongBan))
+                    Duyet(c, cap + 1);
+            }
+            Duyet(goc, 0);
+
+            var ids = thuTu.Select(t => t.Pb.MaPhongBan).ToList();
+            var users = await _db.NguoiDungs
+                .Include(u => u.ChucDanh)
+                .Include(u => u.NguoiDungVaiTros).ThenInclude(x => x.VaiTro)
+                .Where(u => u.MaPhongBan != null && ids.Contains(u.MaPhongBan.Value))
+                .ToListAsync();
+
+            // Người đang là quản lý trực tiếp của ai đó trong phòng
+            var laQuanLy = users.Where(u => u.MaNguoiQuanLy != null).Select(u => u.MaNguoiQuanLy!.Value).ToHashSet();
+            bool LaTruong(NguoiDung u) => CoTuKhoaTruong(u.ChucDanh?.TenChucDanh) || laQuanLy.Contains(u.MaNguoiDung);
+
+            var nhom = thuTu.Select(t =>
+            {
+                var ds = users.Where(u => u.MaPhongBan == t.Pb.MaPhongBan).ToList();
+                return new PhongBanNhom
+                {
+                    PhongBan = t.Pb,
+                    Cap = t.Cap,
+                    Truong = ds.Where(LaTruong)
+                        .OrderBy(u => laGoc ? HangLanhDao(u.ChucDanh?.TenChucDanh) : 0)
+                        .ThenBy(u => u.HoTen).ToList(),
+                    ThanhVien = ds.Where(u => !LaTruong(u)).OrderBy(u => u.HoTen).ToList()
+                };
+            }).ToList();
+
+            // Phòng cấp cao nhất: liệt kê các phòng ban trực thuộc kèm số người
+            var conTrucThuoc = new List<PbCon>();
+            if (laGoc)
+            {
+                var dem = await _db.NguoiDungs.Where(u => u.MaPhongBan != null)
+                    .GroupBy(u => u.MaPhongBan!.Value)
+                    .Select(g => new { g.Key, Dem = g.Count() })
+                    .ToDictionaryAsync(x => x.Key, x => x.Dem);
+                conTrucThuoc = all.Where(p => p.MaPhongBanCha == goc.MaPhongBan)
+                    .OrderBy(p => p.TenPhongBan)
+                    .Select(p => new PbCon
+                    {
+                        Ma = p.MaPhongBan,
+                        Ten = p.TenPhongBan,
+                        SoNguoi = dem.TryGetValue(p.MaPhongBan, out var so) ? so : 0,
+                        TrangThai = p.TrangThai
+                    }).ToList();
+            }
+
+            return View(new PhongBanChiTietVm
+            {
+                PhongBan = goc,
+                TenCha = all.FirstOrDefault(p => p.MaPhongBan == goc.MaPhongBanCha)?.TenPhongBan,
+                LaGoc = laGoc,
+                TongNguoi = users.Count,
+                Nhom = nhom,
+                ConTrucThuoc = conTrucThuoc
+            });
+        }
         // ===================== THÊM =====================
         [HttpGet]
         public async Task<IActionResult> Create()

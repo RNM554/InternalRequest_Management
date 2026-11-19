@@ -8,12 +8,12 @@ namespace InternalRequest_Management.Models
 
         [Required(ErrorMessage = "Vui lòng nhập tên loại đề nghị")]
         [MaxLength(255)]
-        [Display(Name = "Tên loại đề nghị")]
+        [Display(Name = "Tên loại đề nghị (biến thể)")]
         public string TenLoai { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Vui lòng nhập mã kỹ thuật")]
+        [Required(ErrorMessage = "Vui lòng chọn nhóm đề nghị")]
         [MaxLength(50)]
-        [Display(Name = "Mã kỹ thuật (ví dụ NGHI_PHEP)")]
+        [Display(Name = "Nhóm đề nghị")]
         public string MaKyThuat { get; set; } = string.Empty;
 
         [Display(Name = "Đang sử dụng")]

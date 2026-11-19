@@ -25,9 +25,17 @@
             <label asp-for="MaLoai" class="form-label"></label>
             @if (laTao)
             {
-                <select asp-for="MaLoai" class="form-select"
-                        asp-items="@(new SelectList(loaiList, "MaLoai", "TenLoai", Model.MaLoai))">
+                <select asp-for="MaLoai" class="form-select">
                     <option value="0">-- Chọn loại đề nghị --</option>
+                    @foreach (var nh in loaiList.GroupBy(l => l.MaKyThuat).OrderBy(g => InternalRequest_Management.Models.NhomDeNghi.ThuTu(g.Key)))
+                    {
+                        <optgroup label="@InternalRequest_Management.Models.NhomDeNghi.Ten(nh.Key)">
+                            @foreach (var l in nh.OrderBy(l => l.TenLoai))
+                            {
+                                <option value="@l.MaLoai" selected="@(Model.MaLoai == l.MaLoai)">@l.TenLoai</option>
+                            }
+                        </optgroup>
+                    }
                 </select>
             }
             else
