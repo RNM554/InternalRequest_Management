@@ -1,0 +1,14 @@
+﻿@model InternalRequest_Management.Models.AiPanelVm
+<div class="ai-panel" id="@Model.Id">
+    <div class="ai-head">
+        <span class="ai-logo"><svg class="ico"><use href="#i-sparkle" /></svg></span>
+        <div class="ai-titles">
+            <div class="ai-title">@Model.TieuDe <span class="ai-badge">AI</span></div>
+            <div class="ai-sub">@Model.MoTa</div>
+        </div>
+        <button type="button" class="ai-btn" data-ai="run">
+            <svg class="ico"><use href="#i-sparkle" /></svg><span class="ai-btn-text">@Model.NutText</span>
+        </button>
+    </div>
+    <div class="ai-body" hidden></div>
+</div>

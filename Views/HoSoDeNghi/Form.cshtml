@@ -90,21 +90,7 @@
             <span asp-validation-for="NoiDung" class="text-danger"></span>
         </div>
 
-        <div class="mb-3">
-            <button type="button" class="btn btn-sm btn-outline-primary" id="aiKiemTra">Kiểm tra bằng AI</button>
-            <span class="text-muted small ms-2">AI nhận xét và gợi ý cách viết đầy đủ hơn, bạn quyết định có dùng hay không.</span>
-            <div class="card mt-2 d-none" id="aiKq">
-                <div class="card-body">
-                    <div id="aiNhanXet" style="white-space:pre-line"></div>
-                    <div id="aiGoiYBox" class="mt-3 d-none">
-                        <div class="fw-semibold small text-uppercase text-muted mb-1">Nội dung gợi ý</div>
-                        <div class="border rounded p-2 bg-light" id="aiGoiY" style="white-space:pre-line"></div>
-                        <button type="button" class="btn btn-sm btn-success mt-2" id="aiDung">Dùng nội dung này</button>
-                        <span class="text-muted small ms-2">Nhớ thay các chỗ trong [ngoặc vuông] bằng thông tin thật.</span>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <partial name="_AiPanel" model='new AiPanelVm { Id = "aiBox", TieuDe = "Trợ lý soạn đề nghị", MoTa = "Kiểm tra nội dung còn thiếu gì và gợi ý cách viết đầy đủ hơn. Bạn quyết định có dùng hay không.", NutText = "Kiểm tra bằng AI" }' />
 
         @if (tepHienCo.Count > 0)
         {
@@ -201,42 +187,28 @@
         capNhat();
 
         // Kiểm tra bằng AI
-        const nutAi = document.getElementById('aiKiemTra');
-        nutAi.addEventListener('click', async () => {
+        AiPanel.mount('aiBox', async () => {
             const frm = document.getElementById('MaLoai').closest('form');
-            const kq = document.getElementById('aiKq');
-            const nx = document.getElementById('aiNhanXet');
-            const gyBox = document.getElementById('aiGoiYBox');
-            kq.classList.remove('d-none');
-            gyBox.classList.add('d-none');
-            nx.textContent = 'AI đang kiểm tra...';
-            nutAi.disabled = true;
-            try {
-                const fd = new FormData();
-                fd.append('__RequestVerificationToken', frm.querySelector('input[name=__RequestVerificationToken]').value);
-                fd.append('maLoai', document.getElementById('MaLoai').value);
-                fd.append('maHoSo', document.getElementById('MaHoSo').value || '0');
-                fd.append('noiDung', document.getElementById('NoiDung').value);
-                fd.append('ngayBatDau', document.getElementById('NgayBatDau').value);
-                fd.append('ngayKetThuc', document.getElementById('NgayKetThuc').value);
-                fd.append('diaDiem', document.getElementById('DiaDiem').value);
-                fd.append('kinhPhi', document.getElementById('KinhPhi').value);
-                const r = await fetch('@Url.Action("KiemTra", "TroLyAi")', { method: 'POST', body: fd });
-                const j = await r.json();
-                nx.textContent = j.nhanXet;
-                if (j.goiY) {
-                    document.getElementById('aiGoiY').textContent = j.goiY;
-                    gyBox.classList.remove('d-none');
-                }
-            } catch (e) {
-                nx.textContent = 'Hiện chưa dùng được trợ lý AI.';
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', frm.querySelector('input[name=__RequestVerificationToken]').value);
+            fd.append('maLoai', document.getElementById('MaLoai').value);
+            fd.append('maHoSo', document.getElementById('MaHoSo').value || '0');
+            fd.append('noiDung', document.getElementById('NoiDung').value);
+            fd.append('ngayBatDau', document.getElementById('NgayBatDau').value);
+            fd.append('ngayKetThuc', document.getElementById('NgayKetThuc').value);
+            fd.append('diaDiem', document.getElementById('DiaDiem').value);
+            fd.append('kinhPhi', document.getElementById('KinhPhi').value);
+            const r = await fetch('@Url.Action("KiemTra", "TroLyAi")', { method: 'POST', body: fd });
+            const j = await r.json();
+            return { ok: j.ok, text: j.nhanXet, suggest: j.goiY };
+        }, {
+            dangChay: 'AI đang kiểm tra đề nghị của bạn...',
+            macDinh: 'Nhận xét',
+            onUse: function (noiDung) {
+                const nd = document.getElementById('NoiDung');
+                nd.value = noiDung;
+                nd.focus();
             }
-            nutAi.disabled = false;
-            nutAi.textContent = 'Kiểm tra lại';
-        });
-        document.getElementById('aiDung').addEventListener('click', () => {
-            document.getElementById('NoiDung').value = document.getElementById('aiGoiY').textContent;
-            document.getElementById('NoiDung').focus();
         });
     </script>
 }
